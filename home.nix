@@ -184,13 +184,7 @@ in
     # (Anthropic, OpenAI, Google, local, ...) through one CLI/TUI, configured
     # per-provider -- unlike the entries above, which are each locked to one
     # vendor's own CLI.
-    # shortcut: the node_modules outputHash in nixpkgs 1d06008 does not match
-    # what bun install fetches. Remove the override once nixpkgs fixes it.
-    (opencode.overrideAttrs (old: {
-      node_modules = old.node_modules.overrideAttrs {
-        outputHash = "sha256-prx9dX7kUvs/E3zopkaPk5LXh3xJAy5sZeum/W8L7cA=";
-      };
-    }))
+    opencode
   ]);
 
   # --hold keeps the window open so the "connected to" line or the error can be read.
