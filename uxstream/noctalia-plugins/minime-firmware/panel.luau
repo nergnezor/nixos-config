@@ -1,9 +1,8 @@
-local number = "40"
-local directory = "~/.local/share/minime-firmware/canary"
+local devices, builds = {}, {}
+local deviceIndex, buildIndex = 0, 0
 local job = noctalia.state.get("minime_fw_job") or {}
-local starting = false
+local starting, loading = false, false
 local feedback = ""
-local version = ""
 local function quote(s)
   return "'" .. tostring(s):gsub("'", "'\\''") .. "'"
 end
@@ -11,22 +10,24 @@ local helper = "python3 " .. quote(noctalia.pluginDir() .. "/update.py")
 
 local function render()
   local busy = starting or job.active == true
+  local deviceLabels, buildLabels = {}, {}
+  for i, n in ipairs(devices) do deviceLabels[i] = "Companion " .. n end
+  for i, build in ipairs(builds) do
+    buildLabels[i] = build.version .. (i == 1 and "  ·  senaste" or "")
+  end
   local details = feedback ~= "" and feedback or (job.message or "")
-  panel.render(ui.column({ gap = 9, flexGrow = 1 }, {
+  panel.render(ui.column({ gap = 10, flexGrow = 1 }, {
     ui.label({ text = "MiniMe-firmware", fontSize = 20, fontWeight = "bold" }),
     ui.label({ text = "Koppla från MiniMe i Databuds före uppdateringen.", fontSize = 12 }),
-    ui.row({ gap = 8, align = "center" }, {
-      ui.label({ text = "Companion" }),
-      ui.input({ key = "number", value = number, onChange = "onNumber", flexGrow = 1 }),
-    }),
-    ui.label({ text = "Firmwaremapp med bank0.bin och bank1.bin" }),
-    ui.input({ key = "directory", value = directory, onChange = "onDirectory", onSubmit = "onInspect" }),
-    ui.row({ gap = 8, align = "center" }, {
-      ui.button({ text = "Kontrollera bygge", onClick = "onInspect", enabled = not busy }),
-      ui.label({ text = version, fontSize = 12 }),
-    }),
+    ui.label({ text = "Enhet" }),
+    #devices > 0 and ui.select({ key = "device", options = deviceLabels, selectedIndex = deviceIndex,
+      onChange = "onDevice", width = 300 }) or ui.label({ text = loading and "Söker …" or "Ingen Companion hittades" }),
+    ui.label({ text = "Firmware" }),
+    #builds > 0 and ui.select({ key = "build", options = buildLabels, selectedIndex = buildIndex,
+      onChange = "onBuild", width = 300 }) or ui.label({ text = loading and "Läser byggen …" or "Inga färdiga MiniMe-byggen hittades" }),
     ui.row({ gap = 8 }, {
-      ui.button({ text = "Uppdatera via Bluetooth", onClick = "onStart", variant = "primary", enabled = not busy and version ~= "" }),
+      ui.button({ text = "Uppdatera", onClick = "onStart", variant = "primary", enabled = not busy and not loading and #devices > 0 and #builds > 0 }),
+      ui.button({ text = "Sök igen", onClick = "onScan", enabled = not busy and not loading }),
       ui.button({ text = "Stäng", onClick = "onDismiss" }),
     }),
     ui.progress({ progress = job.progress or 0, height = 6, radius = 3 }),
@@ -34,33 +35,37 @@ local function render()
   }))
 end
 
-function onNumber(value) number = tostring(value) end
-function onDirectory(value)
-  directory = tostring(value)
-  if version ~= "" then version = ""; render() end
-end
-function onInspect()
-  local path = directory
-  noctalia.runAsync(helper .. " inspect " .. quote(path), function(res)
-    if path ~= directory then return end
-    version = ""
+function onDevice(index) deviceIndex = tonumber(index) or 0; render() end
+function onBuild(index) buildIndex = tonumber(index) or 0; render() end
+local function refresh(scan)
+  if loading then return end
+  loading = true
+  render()
+  local device = devices[deviceIndex + 1] or job.number
+  local selected = scan and builds[buildIndex + 1]
+  noctalia.runAsync(helper .. (scan and " choices scan" or " choices"), function(res)
+    loading = false
     if res and res.exitCode == 0 then
-      version = (res.stdout or ""):match("^%s*(%d+%.%d+%.%d+)") or ""
+      local choices = noctalia.json.decode(res.stdout)
+      devices, builds = choices.devices, choices.builds
+      deviceIndex, buildIndex = 0, 0
+      for i, n in ipairs(devices) do if n == device then deviceIndex = i - 1 end end
+      for i, build in ipairs(builds) do
+        if selected and selected.version == build.version then buildIndex = i - 1 end
+      end
       feedback = ""
     else
-      feedback = res and res.stderr or "Kunde inte läsa firmwaremappen."
+      devices, builds = {}, {}
+      feedback = res and res.stderr or "Sökningen misslyckades."
     end
     render()
-  end, 10000)
+  end, 20000)
 end
+function onScan() refresh(true) end
 function onStart()
-  if starting or job.active or version == "" then return end
-  local n = tonumber(number)
-  if not number:match("^%d+$") or not n or n > 65535 then
-    feedback = "Ange Companion-numret som ett heltal mellan 0 och 65535."
-    render()
-    return
-  end
+  local number, build = devices[deviceIndex + 1], builds[buildIndex + 1]
+  if starting or loading or job.active or not number or not build then return end
+  local directory, version = build.path, build.version
   starting = true
   feedback = "Startar …"
   render()
@@ -80,6 +85,6 @@ end)
 function onOpen()
   job = noctalia.state.get("minime_fw_job") or {}
   render()
-  onInspect()
+  refresh(false)
 end
 function onDismiss() panel.close() end

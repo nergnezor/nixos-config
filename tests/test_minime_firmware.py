@@ -35,6 +35,11 @@ class FirmwareTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "giltig MiniMe-bank"):
             fw.firmware_version(self.root)
 
+    def test_build_choices_skip_invalid_sets_and_duplicates(self):
+        missing = self.root / "missing"
+        builds = fw.build_choices([missing, self.root, self.root])
+        self.assertEqual(builds, [{"version": "1.2.3", "path": str(self.root.resolve())}])
+
     def run_flasher(self, output):
         tool = self.root / "flasher"
         tool.write_text("#!/bin/sh\ncat <<'END'\n" + output + "\nEND\n")

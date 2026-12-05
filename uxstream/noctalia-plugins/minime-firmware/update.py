@@ -30,6 +30,39 @@ def firmware_version(directory):
     return versions[0]
 
 
+def build_choices(candidates):
+    builds = {}
+    for directory in candidates:
+        try:
+            version = firmware_version(directory)
+        except (ValueError, OSError):
+            continue
+        builds.setdefault(version, {"version": version, "path": str(directory.resolve())})
+    return sorted(builds.values(), key=lambda b: tuple(map(int, b["version"].split("."))), reverse=True)
+
+
+def choices(scan):
+    if scan:
+        subprocess.run(["bluetoothctl", "--timeout", "4", "scan", "le"], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=8)
+    devices = subprocess.check_output(["bluetoothctl", "devices"], text=True, timeout=8)
+    numbers = re.findall(r"^Device [0-9A-Fa-f:]{17} Companion ([0-9]+)$", devices, re.M)
+    # companion-flash selects by name, so duplicate names cannot identify a device.
+    numbers = sorted({n for n in numbers if numbers.count(n) == 1 and int(n) <= 65535}, key=int)
+    stored = Path.home() / ".local/share/minime-firmware"
+    candidates = [stored / "canary", *sorted(stored.glob("*"))]
+    repo = Path.home() / "uxstream/embedded"
+    if repo.is_dir():
+        trees = subprocess.run(["git", "-C", repo, "worktree", "list", "--porcelain"],
+                               capture_output=True, text=True, timeout=8)
+        for line in trees.stdout.splitlines():
+            if line.startswith("worktree "):
+                root = Path(line.removeprefix("worktree "))
+                for layout in ("client/devices/minime", "client/projects/MiniMe"):
+                    candidates.append(root / layout / "build/BluetoothUpdate")
+    return {"devices": numbers, "builds": build_choices(candidates)}
+
+
 def save(state, job):
     temp = state / "job.tmp"
     temp.write_text(json.dumps(job, ensure_ascii=False))
@@ -44,7 +77,7 @@ def paired_peer(number):
 
 def flash(number, directory, state, expected):
     state.mkdir(parents=True, exist_ok=True)
-    job = dict(active=True, progress=0, error=False, message=f"Söker efter Companion {number} …")
+    job = dict(number=number, active=True, progress=0, error=False, message=f"Söker efter Companion {number} …")
     save(state, job)
     try:
         if not number.isdecimal() or not 0 <= int(number) <= 65535:
@@ -109,7 +142,9 @@ def flash(number, directory, state, expected):
 if __name__ == "__main__":
     try:
         action, *args = sys.argv[1:]
-        if action == "inspect":
+        if action == "choices":
+            print(json.dumps(choices(args == ["scan"])))
+        elif action == "inspect":
             print(firmware_version(Path(args[0]).expanduser()))
         elif action == "flash":
             number, path, state, expected = args
