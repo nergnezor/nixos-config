@@ -15,6 +15,7 @@
     # again now that the machines are past that install window; flake.lock
     # still freezes the resolved rev until you update it on purpose.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    rex.url = "https://pkgs.superlogical.com/rex/nix/snapshot.tar.gz";
     home-manager = {
       # master is the branch meant to pair with unstable. Pairing it with a
       # release branch is what produced the earlier hard eval error
@@ -56,20 +57,15 @@
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-
-    nixvim = {
-      url = "github:nix-community/nixvim";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
   };
 
-  outputs = { self, nixpkgs, home-manager, noctalia-shell, spicetify-nix, disko, nixvim, ... }:
+  outputs = { self, nixpkgs, home-manager, noctalia-shell, spicetify-nix, disko, rex, ... }:
     let
       homeModule = {
         home-manager.useGlobalPkgs = true;
         home-manager.useUserPackages = true;
         home-manager.extraSpecialArgs = { inherit spicetify-nix; };
-        home-manager.sharedModules = [ spicetify-nix.homeManagerModules.spicetify nixvim.homeModules.nixvim ];
+        home-manager.sharedModules = [ spicetify-nix.homeManagerModules.spicetify rex.homeManagerModules.default ];
         home-manager.users.erik = import ./home.nix;
       };
       # hostModule carries everything machine-specific: hostName, GPU driver,

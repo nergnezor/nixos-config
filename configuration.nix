@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 {
   nixpkgs.config.allowUnfree = true; # vivaldi, vscode, claude-code
   # So `nix-build` / androidenv compositions can fetch the SDK without an
@@ -96,6 +96,11 @@
       PermitRootLogin = "no";
     };
   };
+
+  programs.ssh.extraConfig = ''
+    Include ${config.home-manager.users.erik.programs.rex.package}/share/rex/ssh_config.d/50-rex.conf
+    Host *
+  '';
 
   # Builds the flake's current pin daily and stages it as a new boot entry,
   # but does not switch or reboot into it -- a bad generation waits at the
@@ -210,6 +215,27 @@
 
   # Nautilus needs gvfs for trash, USB/MTP mounts and network locations.
   services.gvfs.enable = true;
+
+  # Network printers print driverless over IPP (AirPrint / IPP Everywhere).
+  # Avahi lets CUPS and the GTK print dialog discover them over mDNS.
+  services.printing.enable = true;
+  services.avahi = {
+    enable = true;
+    nssmdns4 = true;
+    openFirewall = true;
+  };
+  hardware.printers = {
+    ensurePrinters = [
+      {
+        name = "HP_Color_Laser_178nw";
+        location = "Hemma";
+        deviceUri = "ipp://192.168.1.59/ipp/print";
+        model = "everywhere";
+        ppdOptions.PageSize = "A4";
+      }
+    ];
+    ensureDefaultPrinter = "HP_Color_Laser_178nw";
+  };
 
   # noctalia-greeter runs its own small wlroots compositor as the greetd
   # greeter and shows Noctalia's login screen. It finds niri through
