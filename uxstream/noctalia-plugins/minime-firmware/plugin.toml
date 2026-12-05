@@ -1,0 +1,29 @@
+id = "erik/minime-firmware"
+name = "MiniMe firmware"
+version = "0.1.0"
+plugin_api = 13
+author = "erik"
+license = "MIT"
+icon = "bluetooth"
+description = "Update MiniMe firmware over Bluetooth."
+dependencies = ["python3", "systemd-run", "bluetoothctl"]
+tags = ["embedded", "bar", "panel", "service"]
+
+[[widget]]
+id = "status"
+entry = "widget.luau"
+
+[[panel]]
+id = "update"
+entry = "panel.luau"
+width = 560
+height = 310
+placement = "floating"
+position = "center"
+open_near_click = true
+keyboard_focus = "exclusive"
+dismiss_on_outside_click = true
+
+[[service]]
+id = "service"
+entry = "service.luau"

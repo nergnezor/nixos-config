@@ -31,7 +31,7 @@ end = [
 ]
 position = "bottom"
 radius = 10
-start = [ "launcher", "wallpaper", "workspaces", "active_window", "widget", "nix-monitor", "status", "stlink", "pulse" ]
+start = [ "launcher", "wallpaper", "workspaces", "active_window", "widget", "nix-monitor", "status", "stlink", "minime-firmware", "pulse" ]
 thickness = 20
 
     [bar.default.monitor.DP-1]
@@ -546,6 +546,7 @@ enabled = [
     "tordex/nvtop",
     "davemhammer/tailscale",
     "dunarand/tmux-provider",
+    "erik/minime-firmware",
     "erik/stlink"
 ]
 
@@ -653,3 +654,6 @@ type = "erik/stlink:status"
 
 [widget.widget]
 type = "tphilippot/git_companion:widget"
+
+[widget.minime-firmware]
+type = "erik/minime-firmware:status"
