@@ -13,7 +13,7 @@ local function render()
   local deviceLabels, buildLabels = {}, {}
   for i, n in ipairs(devices) do deviceLabels[i] = "Companion " .. n end
   for i, build in ipairs(builds) do
-    buildLabels[i] = build.version .. (i == 1 and "  ·  senaste" or "")
+    buildLabels[i] = build.branch .. "  ·  " .. build.version .. (i == 1 and "  ·  senaste" or "")
   end
   local details = feedback ~= "" and feedback or (job.message or "")
   panel.render(ui.column({ gap = 10, flexGrow = 1 }, {
@@ -24,7 +24,7 @@ local function render()
       onChange = "onDevice", width = 300 }) or ui.label({ text = loading and "Söker …" or "Ingen Companion hittades" }),
     ui.label({ text = "Firmware" }),
     #builds > 0 and ui.select({ key = "build", options = buildLabels, selectedIndex = buildIndex,
-      onChange = "onBuild", width = 300 }) or ui.label({ text = loading and "Läser byggen …" or "Inga färdiga MiniMe-byggen hittades" }),
+      onChange = "onBuild", width = 500 }) or ui.label({ text = loading and "Läser byggen …" or "Inga färdiga MiniMe-byggen hittades" }),
     ui.row({ gap = 8 }, {
       ui.button({ text = "Uppdatera", onClick = "onStart", variant = "primary", enabled = not busy and not loading and #devices > 0 and #builds > 0 }),
       ui.button({ text = "Sök igen", onClick = "onScan", enabled = not busy and not loading }),
@@ -51,7 +51,7 @@ local function refresh(scan)
       deviceIndex, buildIndex = 0, 0
       for i, n in ipairs(devices) do if n == device then deviceIndex = i - 1 end end
       for i, build in ipairs(builds) do
-        if selected and selected.version == build.version then buildIndex = i - 1 end
+        if selected and selected.version == build.version and selected.branch == build.branch then buildIndex = i - 1 end
       end
       feedback = ""
     else

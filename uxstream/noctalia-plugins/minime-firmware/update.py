@@ -32,12 +32,12 @@ def firmware_version(directory):
 
 def build_choices(candidates):
     builds = {}
-    for directory in candidates:
+    for directory, branch in candidates:
         try:
             version = firmware_version(directory)
         except (ValueError, OSError):
             continue
-        builds.setdefault(version, {"version": version, "path": str(directory.resolve())})
+        builds.setdefault((version, branch), {"version": version, "branch": branch, "path": str(directory.resolve())})
     return sorted(builds.values(), key=lambda b: tuple(map(int, b["version"].split("."))), reverse=True)
 
 
@@ -50,16 +50,25 @@ def choices(scan):
     # companion-flash selects by name, so duplicate names cannot identify a device.
     numbers = sorted({n for n in numbers if numbers.count(n) == 1 and int(n) <= 65535}, key=int)
     stored = Path.home() / ".local/share/minime-firmware"
-    candidates = [stored / "canary", *sorted(stored.glob("*"))]
+    candidates = []
+    for path in sorted(stored.glob("*")):
+        if path.is_symlink() or not path.is_dir():
+            continue
+        metadata = path / "branch.txt"
+        branch = metadata.read_text().strip() if metadata.is_file() else path.name
+        candidates.append((path, branch))
     repo = Path.home() / "uxstream/embedded"
     if repo.is_dir():
         trees = subprocess.run(["git", "-C", repo, "worktree", "list", "--porcelain"],
                                capture_output=True, text=True, timeout=8)
-        for line in trees.stdout.splitlines():
-            if line.startswith("worktree "):
-                root = Path(line.removeprefix("worktree "))
-                for layout in ("client/devices/minime", "client/projects/MiniMe"):
-                    candidates.append(root / layout / "build/BluetoothUpdate")
+        for record in trees.stdout.strip().split("\n\n"):
+            fields = dict(line.split(" ", 1) for line in record.splitlines() if " " in line)
+            if "worktree" not in fields:
+                continue
+            root = Path(fields["worktree"])
+            branch = fields.get("branch", fields.get("HEAD", "")[:8]).removeprefix("refs/heads/")
+            for layout in ("client/devices/minime", "client/projects/MiniMe"):
+                candidates.append((root / layout / "build/BluetoothUpdate", branch))
     return {"devices": numbers, "builds": build_choices(candidates)}
 
 

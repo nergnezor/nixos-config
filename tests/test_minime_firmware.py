@@ -37,8 +37,8 @@ class FirmwareTest(unittest.TestCase):
 
     def test_build_choices_skip_invalid_sets_and_duplicates(self):
         missing = self.root / "missing"
-        builds = fw.build_choices([missing, self.root, self.root])
-        self.assertEqual(builds, [{"version": "1.2.3", "path": str(self.root.resolve())}])
+        builds = fw.build_choices([(missing, "broken"), (self.root, "er/canary"), (self.root, "er/canary")])
+        self.assertEqual(builds, [{"version": "1.2.3", "branch": "er/canary", "path": str(self.root.resolve())}])
 
     def run_flasher(self, output):
         tool = self.root / "flasher"
