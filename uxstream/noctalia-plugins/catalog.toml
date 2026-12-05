@@ -15,3 +15,17 @@ description = "Halt, resume and reset the MCU behind an ST-Link via openocd."
 deprecated = false
 plugin_api = 13
 tags = ["embedded", "utility", "bar", "panel", "service"]
+
+[[plugin]]
+id = "erik/minime-firmware"
+name = "MiniMe firmware"
+version = "0.1.0"
+author = "erik"
+license = "MIT"
+icon = "bluetooth"
+description = "Update MiniMe firmware over Bluetooth."
+deprecated = false
+plugin_api = 13
+tags = ["embedded", "bar", "panel", "service"]
+added_at = 1796472000
+updated_at = 1796472000
