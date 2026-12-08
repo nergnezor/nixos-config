@@ -180,7 +180,7 @@ if [ "$do_update" = 1 ]; then
 fi
 
 echo "==> nixos-rebuild $action --flake .#$attr"
-sudo nixos-rebuild "$action" --flake ".#$attr"
+nixos-rebuild --sudo "$action" --flake ".#$attr"
 
 if [ "$do_commit" = 1 ]; then
   if git diff --quiet && git diff --cached --quiet; then

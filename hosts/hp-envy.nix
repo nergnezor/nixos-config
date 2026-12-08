@@ -9,6 +9,30 @@
 
   networking.hostName = "nixos-hp";
 
+  systemd.services.nix-daemon.serviceConfig = {
+    CPUAccounting = true;
+    MemoryMax = "24G";
+    CPUWeight = 25;
+    IOWeight = 25;
+  };
+  systemd.services.nix-build-guard = {
+    description = "Limit Nix builds when desktop applications stall";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "nix-daemon.service" ];
+    path = [ pkgs.systemd pkgs.libnotify ];
+    serviceConfig = let
+      guard = "${pkgs.python3}/bin/python3 ${../scripts/nix-build-guard.py}";
+    in {
+      ExecStart = guard;
+      ExecStopPost = "${guard} --restore";
+      Restart = "on-failure";
+      RestartSec = 3;
+    };
+  };
+  systemd.services.nixos-upgrade.environment.NIX_REMOTE = "daemon";
+  zramSwap.enable = true;
+  zramSwap.memoryPercent = 25;
+
   # RTX 3060 Ti (GA104) — proprietary driver, needed for a usable niri
   # session on this machine.
   services.xserver.videoDrivers = [ "nvidia" ];

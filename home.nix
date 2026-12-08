@@ -18,41 +18,18 @@ let
     runtimeInputs = with pkgs; [ android-tools gawk gnugrep coreutils ];
     text = builtins.readFile ./scripts/adb-wifi.sh;
   };
-  # Two separate failures, both on this machine:
-  #
-  # Kitty's shell has no DISPLAY (niri has DISPLAY=:0, the terminal does
-  # not). Java then dies in main with HeadlessException before any window
-  # exists, which is what `sweethome3d` from that shell prints.
-  #
-  # When DISPLAY is set, the onscreen Java3D canvas still dies on the RTX
-  # 3060 Ti (driver 595) with "Error making context current", and Sweet
-  # Home 3D shows the fatal 3D error dialog. The upstream workaround is an
-  # offscreen 3D view. It has to be a JVM flag, and the nixpkgs launcher
-  # also appends `-cp … -d64` after -jar, which Sweet Home 3D treats as
-  # extra arguments and then refuses to open the .sh3d file it was given.
-  # This wrapper replaces that launcher. __GL_THREADED_OPTIMIZATIONS is
-  # read only by the NVIDIA driver, so it does nothing on the Intel machine.
-  sweethome3d =
-    let
-      app = pkgs.sweethome3d.application;
-    in
-    pkgs.symlinkJoin {
-      name = "sweethome3d";
-      paths = [ app ];
-      nativeBuildInputs = [ pkgs.makeWrapper ];
-      postBuild = ''
-        java=$(sed -n 's/.*exec "\(\/nix\/store[^"]*\/bin\/java\)".*/\1/p' "$out/bin/sweethome3d" | head -1)
-        rm -f "$out/bin/sweethome3d" "$out/bin/.sweethome3d-wrapped"
-        makeWrapper "$java" "$out/bin/sweethome3d" \
-          --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath [ pkgs.libGL ]}" \
-          --set __GL_THREADED_OPTIMIZATIONS 0 \
-          --run 'if [ -z "''${DISPLAY:-}" ]; then export DISPLAY=:0; fi' \
-          --add-flags "-Dcom.eteks.sweethome3d.j3d.useOffScreen3DView=true" \
-          --add-flags "-Dsun.java2d.opengl=false" \
-          --add-flags "-jar ${app}/share/java/SweetHome3D-${app.version}.jar"
-        sed -i 's|^Exec=.*|Exec=sweethome3d %f|' "$out/share/applications/sweethome3d.desktop"
-      '';
-    };
+  # Kitty can launch without DISPLAY even when niri has started XWayland on :0.
+  sweethome3d = pkgs.symlinkJoin {
+    name = "sweethome3d";
+    paths = [ pkgs.sweethome3d ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      rm "$out/bin/sweethome3d"
+      makeWrapper "${lib.getExe pkgs.sweethome3d}" "$out/bin/sweethome3d" \
+        --set __GL_THREADED_OPTIMIZATIONS 0 \
+        --run 'export DISPLAY="''${DISPLAY:-:0}"'
+    '';
+  };
   # Under Wayland, Chromium copies software-decoded video frames into NV12 GPU memory
   # buffers (dmabufs). With the NVIDIA driver those frames render black, so a video shows
   # only subtitles and controls. This flag makes Chromium upload the frames as ordinary
@@ -88,9 +65,10 @@ let
     };
 in
 {
-  imports = [ ./nvim.nix ];
-
   home.username = "erik";
+  services.rex.enable = true;
+  # The system SSH configuration includes the Rex guard.
+  programs.rex.sshGuard = false;
   home.homeDirectory = "/home/erik";
   home.stateVersion = "25.05"; # matches the nixpkgs/home-manager release-25.05 pin
 
@@ -124,10 +102,9 @@ in
     vscode
     guvcview      # USB camera viewer with v4l2 controls
     bottom        # Task Manager binds in niri/noctalia/binds.kdl run btm in kitty
-    # Neovim itself comes from programs.nixvim in nvim.nix.
-    neovide
     ripgrep
     fd
+    bubblewrap
     gcc
     gnumake
     rustc
@@ -155,12 +132,7 @@ in
     # tmux moved to programs.tmux below -- that module installs the package
     # itself, and the resurrect/continuum plugins have to be declared next
     # to it anyway.
-    nerd-fonts.jetbrains-mono # VS Code/kitty had no monospace font on this
-                              # NixOS install; Ubuntu had one system-wide.
-                              # kitty.conf also names it explicitly
-                              # (JetBrainsMono Nerd Font) so the glyphs
-                              # Neovim's UI depends on (icons, separators)
-                              # actually render. Also Neovide's guifont.
+    nerd-fonts.jetbrains-mono
     # cliphist
     wl-clipboard  # Claude Code shells out to `wl-paste` to read an image off
                   # the clipboard; without it Ctrl+V in the CLI finds nothing
