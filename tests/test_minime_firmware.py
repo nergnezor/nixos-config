@@ -50,6 +50,21 @@ class FirmwareTest(unittest.TestCase):
     def status(self):
         return json.loads((self.root / "job.json").read_text())
 
+    def test_publishes_intermediate_progress_for_both_flasher_formats(self):
+        samples = []
+        save = fw.save
+
+        def capture(state, job):
+            samples.append(job["progress"])
+            save(state, job)
+
+        with patch.object(fw, "save", side_effect=capture):
+            self.run_flasher("Writing 800000 bytes to bank 0\n200000 bytes confirmed\n400000/800000\n"
+                             "Firmware sent. Waiting for reboot\n"
+                             "Companion 40 restarted on bank 0. Firmware checksum verified.")
+        self.assertIn(0.25, samples)
+        self.assertIn(0.5, samples)
+
     def test_reports_verified_reboot(self):
         self.run_flasher("Writing 8 bytes to bank 0\n8 bytes confirmed\nFirmware sent. Waiting for reboot\n"
                          "Companion 40 restarted on bank 0. Firmware checksum verified.")

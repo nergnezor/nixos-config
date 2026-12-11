@@ -114,8 +114,12 @@ def flash(number, directory, state, expected):
                         if match := re.fullmatch(r"Writing (\d+) bytes to bank (\d+)", line):
                             size = int(match[1])
                             job["message"] = f"Skriver till bank {match[2]} …"
-                        elif match := re.fullmatch(r"(\d+) bytes confirmed", line):
+                        elif match := re.fullmatch(r"(\d+)(?: bytes confirmed|/(\d+))", line):
                             sent = int(match[1])
+                            if match[2]:
+                                size = int(match[2])
+                            if size == 0 or sent > size:
+                                continue
                             job.update(progress=sent / size, message=f"{sent:,} av {size:,} byte bekräftade")
                         elif line.startswith("Firmware sent."):
                             job.update(progress=1, message="Väntar på omstart och verifiering …")

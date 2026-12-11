@@ -2,6 +2,10 @@
   description = "erik's niri NixOS config (whole-disk on both hp-envy and nitro)";
 
   inputs = {
+    github-call-map = {
+      url = "github:nergnezor/github-call-map";
+      flake = false;
+    };
     # Floating nixos-unstable (not a release branch). Locked by flake.lock;
     # bump deliberately with `nix flake update nixpkgs` + a rebuild to check.
     #
@@ -15,7 +19,6 @@
     # again now that the machines are past that install window; flake.lock
     # still freezes the resolved rev until you update it on purpose.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    rex.url = "https://pkgs.superlogical.com/rex/nix/snapshot.tar.gz";
     home-manager = {
       # master is the branch meant to pair with unstable. Pairing it with a
       # release branch is what produced the earlier hard eval error
@@ -57,15 +60,21 @@
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    rexia.url = "github:hackrdotsh/rexia/v0.4.0";
   };
 
-  outputs = { self, nixpkgs, home-manager, noctalia-shell, spicetify-nix, disko, rex, ... }:
+  outputs = { self, nixpkgs, home-manager, noctalia-shell, spicetify-nix, disko, github-call-map, rex, rexia, ... }:
     let
       homeModule = {
         home-manager.useGlobalPkgs = true;
         home-manager.useUserPackages = true;
-        home-manager.extraSpecialArgs = { inherit spicetify-nix; };
-        home-manager.sharedModules = [ spicetify-nix.homeManagerModules.spicetify rex.homeManagerModules.default ];
+        home-manager.extraSpecialArgs = { inherit spicetify-nix github-call-map; };
+        home-manager.sharedModules = [ spicetify-nix.homeManagerModules.spicetify rex.homeModules.default ];
         home-manager.users.erik = import ./home.nix;
       };
       # hostModule carries everything machine-specific: hostName, GPU driver,
@@ -82,6 +91,9 @@
           hostModule
           home-manager.nixosModules.home-manager
           homeModule
+          ({ pkgs, ... }: {
+            environment.systemPackages = [ rexia.packages.${pkgs.stdenv.hostPlatform.system}.rexia ];
+          })
           # Binds programs.noctalia.package to THIS flake's package output
           # (its own nixpkgs), not an overlay on ours — see configuration.nix.
           noctalia-shell.nixosModules.default

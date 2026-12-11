@@ -252,8 +252,12 @@
       user = "greeter";
     };
   };
-  # Puts the polkit action for greeter-sync in /run/current-system/sw.
-  environment.systemPackages = [ pkgs.noctalia-greeter ];
+  environment.systemPackages = with pkgs; [
+    # Puts the polkit action for greeter-sync in /run/current-system/sw.
+    noctalia-greeter
+    # Niri finds xwayland-satellite on PATH before session apps start.
+    xwayland-satellite
+  ];
   systemd.tmpfiles.packages = [ pkgs.noctalia-greeter ];
 
   security.polkit.enable = true;
@@ -288,28 +292,6 @@
   programs.appimage = { enable = true; binfmt = true; };
   # gamescopeSession dropped along with the rest of the trimmed app set --
   # erik only asked for plain steam back, not gamescope.
-
-  # niri ships no Xwayland of its own, so in a bare niri session DISPLAY is
-  # unset and every X11-only app dies -- steam pops "Unable to open a
-  # connection to X". xwayland-satellite supplies the X server. The display
-  # number is pinned to :0 so niri's environment block (shared home,
-  # ~/.config/niri/config.kdl) can hand the same DISPLAY to the clients niri
-  # spawns; those inherit niri's env and would otherwise miss the DISPLAY
-  # that xwayland-satellite pushes into the systemd/dbus activation env.
-  systemd.user.services.xwayland-satellite = {
-    description = "Xwayland outside your Wayland";
-    bindsTo = [ "graphical-session.target" ];
-    partOf = [ "graphical-session.target" ];
-    after = [ "graphical-session.target" ];
-    requisite = [ "graphical-session.target" ];
-    wantedBy = [ "graphical-session.target" ];
-    serviceConfig = {
-      Type = "notify";
-      NotifyAccess = "all";
-      ExecStart = "${pkgs.xwayland-satellite}/bin/xwayland-satellite :0";
-      StandardOutput = "journal";
-    };
-  };
 
   # nix-ld gör att NixOS kan köra vanliga dynamiskt länkade Linux-binärer
   # (vcpkg's arm-none-eabi-gdb, Mason LSPs, etc.). Default library set is

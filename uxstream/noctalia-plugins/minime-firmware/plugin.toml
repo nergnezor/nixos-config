@@ -1,7 +1,7 @@
 id = "erik/minime-firmware"
 name = "MiniMe firmware"
 version = "0.1.0"
-plugin_api = 13
+plugin_api = 30
 author = "erik"
 license = "MIT"
 icon = "bluetooth"
@@ -23,6 +23,17 @@ position = "center"
 open_near_click = true
 keyboard_focus = "exclusive"
 dismiss_on_outside_click = true
+
+[[panel]]
+id = "progress"
+entry = "progress.luau"
+width = 400
+height = 120
+persistent = true
+position = "center"
+layer = "overlay"
+keyboard_focus = "none"
+dismiss_on_outside_click = false
 
 [[service]]
 id = "service"

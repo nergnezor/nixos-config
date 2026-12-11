@@ -161,10 +161,6 @@ overview {
 // This line starts waybar, a commonly used bar for Wayland compositors.
 environment {
   XDG_CURRENT_DESKTOP "niri"
-  DISPLAY ":0" // xwayland-satellite listens on :0 (see configuration.nix);
-               // without this, X11-only apps (steam) fail with "Unable to
-               // open a connection to X" since niri's env block is what
-               // pushes vars into the systemd/dbus activation environment.
   // Portal file-chooser (xdg-desktop-portal-gtk) inherits this activation
   // env; without it the GTK3 dialog stays Adwaita-light even when the
   // shell + dconf prefer-dark. Mirrors home.sessionVariables.GTK_THEME.

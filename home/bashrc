@@ -2,7 +2,7 @@
 # settings.toml) into the repo first. `nrbc` also commits, once it built.
 #   nrb            switch
 #   nrb test       no bootloader entry
-#   nrbu           bump nixpkgs lock, switch, then commit+push
+#   nrbu           bump nixpkgs lock, then switch
 #   nrbc / nrbp    commit / commit+push after a successful build
 #
 # Deliberately a plain alias and NOT home-manager's programs.bash: that module
@@ -10,7 +10,7 @@
 # home-manager aborts the ENTIRE activation on such a collision -- the failure
 # that once left the profile with no packages at all (see home.nix).
 alias nrb='~/nixos-config/rebuild.sh'
-alias nrbu='~/nixos-config/rebuild.sh --update --push'
+alias nrbu='~/nixos-config/rebuild.sh --update'
 alias nrbc='~/nixos-config/rebuild.sh --commit'
 alias nrbp='~/nixos-config/rebuild.sh --push'
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
@@ -34,3 +34,6 @@ export BINDGEN_EXTRA_CLANG_ARGS="-isystem /nix/store/qwi863qp79xkdm2yw3xzjh73dpg
 # with no "-L", relying on a standard linker search path the profile isn't
 # on -- point the linker at it directly.
 export LIBRARY_PATH="$HOME/.nix-profile/lib"
+
+# arctic
+export PATH=/home/erik/.arctic/bin:$PATH

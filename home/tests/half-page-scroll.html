@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Half-page scroll test</title>
+<style>
+  body { height: 400vh }
+  #panel { overflow: auto; height: 200px }
+  #content { height: 1000px }
+</style>
+<div id="panel" tabindex="0"><div id="content"><input></div></div>
+<script src="../half-page-scroll/scroll.js"></script>
+<script>
+  function press(target, key, options = {}) {
+    return target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...options }))
+  }
+
+  function check(condition, message) {
+    if (!condition) throw new Error(message)
+  }
+
+  const panel = document.querySelector("#panel")
+  press(panel, "PageDown")
+  check(Math.abs(panel.scrollTop - 100) <= 1 / devicePixelRatio && scrollY === 0, "PageDown scrolls half the panel")
+  press(panel, "PageUp")
+  check(panel.scrollTop <= 1 / devicePixelRatio, "PageUp returns to the start")
+  press(document.body, "PageDown")
+  check(Math.abs(scrollY - document.documentElement.clientHeight / 2) <= 1 / devicePixelRatio, "PageDown scrolls half the viewport")
+  check(press(document.querySelector("input"), "PageUp"), "Inputs receive PageUp")
+  check(press(panel, "PageDown", { ctrlKey: true }), "Modified keys keep their default action")
+  document.title = "Passed"
+</script>
