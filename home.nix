@@ -64,10 +64,6 @@ let
   chromium = pkgs.chromium.override {
     commandLineArgs = "--enable-spatial-navigation ${videoFrameFix} ${halfPageScroll}";
   };
-  # The cargo setup hook in this nixpkgs forces *-sys crates to link system libraries.
-  # codex lacks build inputs for several of them (aws-lc, zstd), so the build panics.
-  # shortcut: drop this override once nixpkgs fixes codex's build inputs.
-  codex = pkgs.codex.overrideAttrs { dontCargoUseSystemLibs = true; };
   # Not in nixpkgs. The AppImage's built-in updater cannot replace a store path, so bump version and hash here.
   chimaera =
     let
@@ -167,7 +163,7 @@ in
     # claude-code: confirmed via `nix eval` that it exists as a real
     # package on nixos-25.05 (previously flagged unverified, now checked).
     claude-code
-    codex         # OpenAI Codex CLI, see the let binding
+    codex
     cursor-cli    # ships the `cursor-agent` binary, not `cursor` -- confirmed
                   # via a direct `nix build` + `--version` check (unfree,
                   # already allowed by nixpkgs.config.allowUnfree above)
