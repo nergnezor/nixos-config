@@ -72,22 +72,6 @@
         "type": "github"
       }
     },
-    "nixpkgs_2": {
-      "locked": {
-        "lastModified": 1793225069,
-        "narHash": "sha256-sx1f99WGrDfJ83KKuQrqGPmot0rnDgmpLJDzpU2oHQQ=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "e62746b0b472753ef019baceab6f1e2e52014980",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "nixos-unstable",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
     "noctalia-shell": {
       "inputs": {
         "nixpkgs": [
@@ -125,25 +109,6 @@
         "url": "https://pkgs.superlogical.com/rex/nix/stable.tar.gz"
       }
     },
-    "rexia": {
-      "inputs": {
-        "nixpkgs": "nixpkgs_2"
-      },
-      "locked": {
-        "lastModified": 1796881506,
-        "narHash": "sha256-cfJHv6yJzxEcTj83NapPO6DmL10BzG31QcpIhQJrQJ4=",
-        "owner": "hackrdotsh",
-        "repo": "rexia",
-        "rev": "1a108f7bcca32afb85ec0f405ef7aac581f31b4f",
-        "type": "github"
-      },
-      "original": {
-        "owner": "hackrdotsh",
-        "ref": "v0.4.0",
-        "repo": "rexia",
-        "type": "github"
-      }
-    },
     "root": {
       "inputs": {
         "disko": "disko",
@@ -152,7 +117,6 @@
         "nixpkgs": "nixpkgs",
         "noctalia-shell": "noctalia-shell",
         "rex": "rex",
-        "rexia": "rexia",
         "spicetify-nix": "spicetify-nix"
       }
     },

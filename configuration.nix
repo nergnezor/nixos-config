@@ -4,11 +4,6 @@
   # So `nix-build` / androidenv compositions can fetch the SDK without an
   # interactive license prompt (optional; day-to-day builds use ~/Android/Sdk).
   nixpkgs.config.android_sdk.accept_license = true;
-  # noctalia-shell.nixosModules.default (imported in flake.nix) sets
-  # programs.noctalia.package to the flake's package output. That output
-  # is built against THIS nixpkgs (`inputs.nixpkgs.follows` in flake.nix)
-  # so it can load `/run/opengl-driver` Mesa; an overlay is not needed.
-  #
   # Ubuntu started noctalia via ~/.local/share/systemd/user/noctalia.service
   # (ExecStart=/usr/local/bin/noctalia). That path is Ubuntu-only, so the
   # unit fails here; putting the binary in home.packages does not help,
@@ -32,6 +27,7 @@
   # collision with whatever already sits there — the same class of failure
   # as the mouseless.service abort.
   programs.noctalia = {
+    package = pkgs.noctalia;
     enable = true;
     systemd.enable = true;
     recommendedServices.enable = true; # bluetooth, upower, power-profiles-daemon

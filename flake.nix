@@ -27,18 +27,7 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    #
-    # v5 is a native binary that loads the *system* Mesa at runtime via
-    # autoAddDriverRunpath (`/run/opengl-driver`). That Mesa is built
-    # against THIS nixpkgs' glibc, so noctalia has to be too — otherwise
-    # `eglGetDisplay` fails at login and the user unit hits start-limit
-    # (confirmed 2026-10-01 on nixos-nitro: glibc 2.42 vs 2.44 after a
-    # nixpkgs bump; noctalia kept running through the switch and only
-    # died on reboot).
-    #
-    # Previously left on its own pin: the old Qt/quickshell build wanted
-    # `libdisplay-info_0_2` and a wayland-protocols staging file this tree
-    # didn't have. v5's package.nix depends on neither.
+    # Noctalia needs the same glibc as the system Mesa driver.
     noctalia-shell = {
       url = "github:noctalia-dev/noctalia-shell";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -65,10 +54,9 @@
       url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    rexia.url = "github:hackrdotsh/rexia/v0.4.0";
   };
 
-  outputs = { self, nixpkgs, home-manager, noctalia-shell, spicetify-nix, disko, github-call-map, rex, rexia, ... }:
+  outputs = { self, nixpkgs, home-manager, noctalia-shell, spicetify-nix, disko, github-call-map, rex, ... }:
     let
       homeModule = {
         home-manager.useGlobalPkgs = true;
@@ -91,11 +79,7 @@
           hostModule
           home-manager.nixosModules.home-manager
           homeModule
-          ({ pkgs, ... }: {
-            environment.systemPackages = [ rexia.packages.${pkgs.stdenv.hostPlatform.system}.rexia ];
-          })
-          # Binds programs.noctalia.package to THIS flake's package output
-          # (its own nixpkgs), not an overlay on ours — see configuration.nix.
+          ./rexia.nix
           noctalia-shell.nixosModules.default
         ] ++ extraModules;
       };
