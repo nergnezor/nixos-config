@@ -33,6 +33,7 @@ FILES += [SERVICES / name for name in (
 FILES += [ARR / name for name in (
     "arr-launch", "enabled", "use-import", "service", "startarr", "ts-run",
     "jelly-update", "jf.key", "notify-jellyfin", "wd-live.so", "Medier.apk",
+    "rogstatus.py", "status.html", "status.owner", "status-run", "traffic.zip",
     "packages/Radarr/Radarr", "packages/Radarr/ffprobe", "v5/Sonarr/Sonarr",
     "v5/Sonarr/ffprobe", "packages/Prowlarr/Prowlarr",
 )]

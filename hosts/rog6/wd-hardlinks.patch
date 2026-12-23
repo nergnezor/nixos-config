@@ -1,0 +1,20 @@
+--- locked.c
++++ linked.c
+@@ -287,7 +287,16 @@
+  return change(path(s),path(t),4);
+ }
+ int link(const char *s,const char *t){
+- return path(s)||path(t)?ERR(EXDEV):REAL(link)(s,t);
++ const char *from=path(s),*to=path(t);
++ if(!from&&!to)return REAL(link)(s,t);
++ if(!from||!to)return ERR(EXDEV);
++ if(!allowed(from,1)||!allowed(to,1))return ERR(EROFS);
++ if(!prefix(from,"download")||prefix(to,"download"))return ERR(EXDEV);
++ struct smb2_context *c=connect_wd();
++ if(!c)return -1;
++ int r=rc(smb2_link(c,from,to));
++ finish(c);
++ return r;
+ }
+ SAME(__xstat64,__xstat);
+ SAME(__lxstat64,__lxstat);
