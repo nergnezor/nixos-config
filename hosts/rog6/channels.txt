@@ -1,0 +1,2 @@
+https://github.com/nix-community/nix-on-droid/archive/release-24.05.tar.gz nix-on-droid
+https://nixos.org/channels/nixos-24.05 nixpkgs
