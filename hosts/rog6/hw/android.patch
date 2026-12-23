@@ -1,0 +1,72 @@
+--- a/libavcodec/mediacodec_wrapper.c
++++ b/libavcodec/mediacodec_wrapper.c
+@@ -2255,6 +2255,22 @@
+     return AMediaCodec_dequeueInputBuffer(codec->impl, timeoutUs);
+ }
+
++int ff_rog_request_sync(FFAMediaCodec *ctx);
++
++int ff_rog_request_sync(FFAMediaCodec *ctx)
++{
++    FFAMediaCodecNdk *codec = (FFAMediaCodecNdk *)ctx;
++    AMediaFormat *params = AMediaFormat_new();
++    media_status_t status;
++
++    if (!params)
++        return AVERROR(ENOMEM);
++    AMediaFormat_setInt32(params, "request-sync", 0);
++    status = AMediaCodec_setParameters(codec->impl, params);
++    AMediaFormat_delete(params);
++    return status == AMEDIA_OK ? 0 : AVERROR_EXTERNAL;
++}
++
+ static int mediacodec_ndk_queueInputBuffer(FFAMediaCodec *ctx, size_t idx,
+                                            off_t offset, size_t size,
+                                            uint64_t time, uint32_t flags)
+--- a/libavcodec/mediacodecenc.c
++++ b/libavcodec/mediacodecenc.c
+@@ -785,6 +785,8 @@
+ }
+
+
++int ff_rog_request_sync(FFAMediaCodec *ctx);
++
+ static int mediacodec_send(AVCodecContext *avctx,
+                            const AVFrame *frame) {
+     MediaCodecEncContext *s = avctx->priv_data;
+@@ -832,6 +834,11 @@
+         s->eof_sent = 1;
+     }
+
++    if (frame && frame->pict_type == AV_PICTURE_TYPE_I && s->use_ndk_codec) {
++        ret = ff_rog_request_sync(codec);
++        if (ret < 0)
++            return ret;
++    }
+     ff_AMediaCodec_queueInputBuffer(codec, index, 0, input_size, pts, flags);
+     return 0;
+ }
+--- a/fftools/ffmpeg_dec.c
++++ b/fftools/ffmpeg_dec.c
+@@ -700,6 +700,7 @@
+ {
+     AVCodecContext *dec = dp->dec_ctx;
+     const char *type_desc = av_get_media_type_string(dec->codec_type);
++    int drain_retries = 0;
+     int ret;
+
+     if (dec->codec_type == AVMEDIA_TYPE_SUBTITLE)
+@@ -757,6 +758,13 @@
+         update_benchmark("decode_%s %s", type_desc, dp->parent_name);
+
+         if (ret == AVERROR(EAGAIN)) {
++            // MediaCodec can return EAGAIN while Android finishes queued frames after a stop request.
++            if (!pkt && strstr(dec->codec->name, "_mediacodec")) {
++                if (++drain_retries > 100)
++                    return AVERROR(ETIMEDOUT);
++                av_usleep(5000);
++                continue;
++            }
+             av_assert0(pkt); // should never happen during flushing
+             return 0;
+         } else if (ret == AVERROR_EOF) {

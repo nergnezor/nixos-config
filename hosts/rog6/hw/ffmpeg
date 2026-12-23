@@ -1,0 +1,140 @@
+#!/nix/store/dq4mi544md92pk74hiz99incqpsi53vr-python3-3.14.10/bin/python3
+import datetime
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+from urllib.parse import urlsplit
+
+from native import run
+
+HERE = Path(__file__).resolve().parent
+CACHE = HERE.parent / 'cache/transcodes'
+FF = '/nix/store/xpsizg6ywcbhfhwsai0jki0cwind0kyp-jellyfin-ffmpeg-8.1.3-2-bin/bin/ffmpeg'
+
+
+def log(message):
+    try:
+        with (HERE / 'codec.log').open('a') as f:
+            print(datetime.datetime.now().isoformat(timespec='seconds'), message, file=f)
+    except OSError:
+        pass
+
+
+def video(source):
+    result = subprocess.run(
+        [str(HERE / 'ffprobe'), '-v', 'error', '-select_streams', 'v:0',
+         '-show_entries', 'stream=codec_name,pix_fmt,width,height,color_transfer,color_space,color_primaries,field_order',
+         '-of', 'json', source], capture_output=True, timeout=10, check=True)
+    return json.loads(result.stdout)['streams'][0]
+
+
+def convert(args):
+    def value(key):
+        return args[args.index(key)+1] if key in args else ''
+
+    if (args.count('-i') != 1 or value('-codec:v:0') != 'libx264'
+            or value('-f') != 'hls' or '-filter_complex' in args
+            or not value('-force_key_frames:0').startswith('expr:gte(t,n_forced*')
+            or value('-hls_segment_type') not in ('mpegts', 'fmp4')):
+        return
+    source = value('-i')
+    url = urlsplit(source)
+    if url.scheme != 'http' or url.netloc not in ('127.0.0.1:19851', '127.0.0.1:19852'):
+        return
+    out = Path(args[-1])
+    if (out.suffix != '.m3u8' or not out.is_absolute()
+            or not out.resolve().is_relative_to(CACHE.resolve())
+            or Path(value('-hls_segment_filename')).parent != out.parent):
+        return
+    vf = value('-vf')
+    rate = value('-maxrate')
+    hdr = re.fullmatch(
+        r'setparams=color_primaries=bt2020:color_trc=(smpte2084|arib-std-b67):colorspace=bt2020nc,'
+        r'scale=trunc\(min\(max\(iw\\,ih\*a\)\\,(?:1280|1920)\)/2\)\*2:trunc\(ow/a/2\)\*2,'
+        r'tonemapx=tonemap=bt2390:desat=0:peak=100:t=bt709:m=bt709:p=bt709:format=yuv420p', vf)
+    if not rate.isdecimal():
+        return
+    deinterlace = re.match(
+        r'(?:bwdif|yadif)=(?:mode=)?(?:send_frame|send_field|0|1)'
+        r'(?::(?:parity=)?(?:auto|tff|bff|-1|0|1))?(?::(?:deint=)?(?:all|interlaced|0|1))?,', vf)
+    remaining = vf[deinterlace.end():] if deinterlace else vf
+    if not hdr and not re.fullmatch(r'(?:setparams=[\w:=.-]+,)?(?:scale=[\w:()*+.,/\\=-]+,)?format=yuv420p', remaining):
+        return
+    try:
+        info = video(source)
+    except subprocess.CalledProcessError:
+        log('Retry WD probe')
+        info = video(source)
+    codec = info['codec_name']
+    if info['width'] > 3840 or info['height'] > 2160:
+        return
+    if info.get('field_order', 'unknown') not in ('unknown', 'progressive') and not deinterlace:
+        return
+    # Keep field order available to bwdif and yadif by decoding in FFmpeg.
+    android_decode = not deinterlace and codec in ('hevc', 'h264', 'vp8', 'vp9', 'mpeg4', 'av1')
+    if not android_decode and codec not in ('mpeg2video', 'vc1', 'wmv3', 'h264', 'hevc'):
+        return
+    if hdr:
+        if (codec != 'hevc' or info.get('pix_fmt') != 'yuv420p10le'
+                or info.get('color_transfer') != hdr[1]
+                or info.get('color_primaries') != 'bt2020'
+                or info.get('color_space') != 'bt2020nc'):
+            return
+        # The Qualcomm decoder returns NV12. Tonemapx needs a 10-bit input.
+        output_filter = vf.replace(',tonemapx=', ':flags=fast_bilinear,format=yuv420p10le,tonemapx=')
+        output_filter = output_filter.removesuffix('yuv420p') + 'nv12'
+    else:
+        if (info.get('pix_fmt') != 'yuv420p'
+                or info.get('color_transfer') in ('smpte2084', 'arib-std-b67')):
+            return
+        filters = vf.removesuffix('format=yuv420p')
+        if 'scale=' in filters and 'flags=' not in filters:
+            filters = filters[:-1] + ':flags=fast_bilinear,'
+        # MediaCodec can tag unlabelled YUV frames as RGB.
+        if not info.get('color_space') and 'colorspace=' not in filters:
+            matrix = 'bt709' if info['height'] > 576 else ('bt470bg' if info['height'] > 480 else 'smpte170m')
+            filters += f'setparams=colorspace={matrix},'
+        output_filter = filters + 'format=nv12'
+    result = []
+    it = iter(args)
+    for arg in it:
+        if arg in ('-preset', '-crf', '-x264opts:0', '-sc_threshold:v:0', '-level',
+                   '-profile:v:0', '-maxrate', '-bufsize'):
+            next(it)
+        elif arg == '-i':
+            if android_decode:
+                result.extend(['-c:v', codec + '_mediacodec', '-ndk_codec', '1'])
+            result.extend(['-i', next(it)])
+        elif arg == '-codec:v:0':
+            next(it)
+            result.extend([arg, 'h264_mediacodec', '-ndk_codec', '1', '-bitrate_mode',
+                           'vbr', '-b:v', rate, '-bf', '0', '-g', '240'])
+        elif arg == '-vf':
+            next(it)
+            result.extend([arg, output_filter])
+        else:
+            result.append(arg)
+    return result, codec, rate
+
+
+def main(args):
+    try:
+        job = convert(args)
+        if job:
+            converted, codec, rate = job
+            log(f'MediaCodec {codec} -> h264 {rate} bps')
+            status = run(converted)
+            log(f'MediaCodec exit {status}')
+            if status == 0 or status >= 128 or Path(args[-1]).exists():
+                return status
+            log('Retry with software encoder')
+    except (OSError, ValueError, IndexError, KeyError, StopIteration, subprocess.SubprocessError) as error:
+        log(f'Software fallback {type(error).__name__}')
+    os.execv(FF, [FF, *args])
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
