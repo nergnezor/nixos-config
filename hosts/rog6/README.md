@@ -76,6 +76,26 @@ done
 Efter godkänt test kan du byta ut `wd-live.so` med `mv wd-link.so wd-live.so`.
 Starta om respektive tjänst när den är klar med pågående importer.
 
+Sonarr 5.0.0.2997 och Radarr 7.1.2.11103 använder samma `Openur.Mono.Unix.dll`.
+Originalet anropar `link` i libc direkt och får ENOENT för WD-sökvägar.
+Den anpassade filen i säkerhetskopian anropar `link` i `wd-live.so`.
+Återställ den bara till samma programversion i `arr/v5/Sonarr` respektive
+`arr/packages/Radarr`.
+
+För att återskapa filen på HP:n kör du följande med Mono och Mono.Cecil
+0.11.1 i en tom arbetskatalog där du har lagt originalet.
+
+```sh
+echo 'c49c16dff009458d549a2f4ddd8950205e480c86ccc4dfa5c7367d0a185cac9f  Openur.Mono.Unix.dll' | sha256sum -c - &&
+cecil=$(echo "$(dirname "$(command -v mono)")"/../lib/mono/gac/Mono.Cecil/0.11.1.0__*/Mono.Cecil.dll) &&
+mcs -out:PatchHardlink.exe -r:"$cecil" "$HOME/nixos-config/hosts/rog6/PatchHardlink.cs" &&
+mono PatchHardlink.exe Openur.Mono.Unix.dll patched.dll
+```
+
+Byt ut DLL-filen när tjänsten är stoppad. En uppdatering kan ersätta
+filen. Kontrollera efter uppdatering att en import ger samma inode för
+båda filnamnen på WD.
+
 ## Status i Medier
 
 Fliken Status använder Tailscale Serve på port 8443 för `rog6-media`.

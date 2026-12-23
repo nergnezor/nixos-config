@@ -34,8 +34,8 @@ FILES += [ARR / name for name in (
     "arr-launch", "enabled", "use-import", "service", "startarr", "ts-run",
     "jelly-update", "jf.key", "notify-jellyfin", "wd-live.so", "Medier.apk",
     "rogstatus.py", "status.html", "status.owner", "status-run", "traffic.zip",
-    "packages/Radarr/Radarr", "packages/Radarr/ffprobe", "v5/Sonarr/Sonarr",
-    "v5/Sonarr/ffprobe", "packages/Prowlarr/Prowlarr",
+    "packages/Radarr/Radarr", "packages/Radarr/ffprobe", "packages/Radarr/Openur.Mono.Unix.dll",
+    "v5/Sonarr/Sonarr", "v5/Sonarr/ffprobe", "v5/Sonarr/Openur.Mono.Unix.dll", "packages/Prowlarr/Prowlarr",
 )]
 FILES += [IMMICH / name for name in (
     "config.json", "inside", "launch", "rog_ml.py", "start-cpu.sh", "start-ml.sh",
