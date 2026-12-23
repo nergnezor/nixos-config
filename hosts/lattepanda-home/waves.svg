@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 216" fill="none" stroke="#fff" stroke-opacity=".095">
+  <defs>
+    <path id="curve" d="M-50 74C80 -60 136 247 262 82S395 54 410 42"/>
+    <g id="band">
+      <use href="#curve"/>
+      <use href="#curve" y="6"/>
+      <use href="#curve" y="12"/>
+      <use href="#curve" y="18"/>
+    </g>
+  </defs>
+  <g transform="rotate(-16 160 108)">
+    <use href="#band" y="-48"/>
+    <use href="#band" y="-24"/>
+    <use href="#band"/>
+    <use href="#band" y="24"/>
+  </g>
+</svg>

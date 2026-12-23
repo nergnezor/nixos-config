@@ -9,6 +9,11 @@
 
   networking.hostName = "nixos-hp";
 
+  home-manager.users.erik.services.rex.tailscale = {
+    enable = true;
+    hostname = "rex-hp";
+  };
+
   systemd.services.nix-daemon.serviceConfig = {
     CPUAccounting = true;
     MemoryMax = "24G";

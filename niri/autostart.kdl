@@ -5,7 +5,6 @@
 spawn-sh-at-startup "~/.config/niri/scripts/dropdown-term.sh follow &"
 
 // spawn-at-startup "spotify"
-// spawn-at-startup "code"
 spawn-sh-at-startup "steam -silent"
 
 // Keyboard mouse control — started ONLY by the systemd user service (mouseless.service),

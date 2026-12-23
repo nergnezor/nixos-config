@@ -119,7 +119,6 @@ in
     })
     chromium      # arrow-key spatial navigation, see the let binding
     chimaera
-    vscode
     guvcview      # USB camera viewer with v4l2 controls
     bottom        # Task Manager binds in niri/noctalia/binds.kdl run btm in kitty
     ripgrep
@@ -170,8 +169,6 @@ in
     github-copilot-cli # `npm i -g @github/copilot` fails on NixOS: npm
                        # tries to mkdir into the immutable nodejs store path.
                        # Use the nixpkgs package instead (provides `copilot`).
-    antigravity-ide    # Google Antigravity (`antigravity-ide`); replaces
-                       # Gemini CLI. Unfree; allowUnfree already set.
     # Single terminal coding agent that talks to many model providers
     # (Anthropic, OpenAI, Google, local, ...) through one CLI/TUI, configured
     # per-provider -- unlike the entries above, which are each locked to one

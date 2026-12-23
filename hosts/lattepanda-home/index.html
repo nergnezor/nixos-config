@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LattePanda</title>
+  <link rel="icon" href="panda.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="home.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="panda.svg" width="54" height="54" alt="">
+      <h1>LattePanda</h1>
+      <div class="clock"><time></time><div id="date"></div></div>
+    </header>
+    <nav aria-label="Tjänster">
+      <a href="https://rog6-media.taild0217.ts.net:7878/">
+        <img src="radarr.png" alt="">
+        <strong>Radarr</strong>Filmer på ROG 6
+      </a>
+      <a href="https://rog6-media.taild0217.ts.net:8989/">
+        <img src="sonarr.png" alt="">
+        <strong>Sonarr</strong>TV-serier på ROG 6
+      </a>
+      <a href="https://rog6-media.taild0217.ts.net:8443/">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M8 9v46h48M14 37h9l7-21 9 30 6-16h11"/>
+        </svg>
+        <strong>Status</strong>Belastning på ROG 6
+      </a>
+      <a href="https://lattepanda:9090/">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M12 47a25 25 0 1 1 40 0H12Z"/>
+          <path d="M15 30h3m14-17v4m-12 3 2 2m24 8h3M32 36l12-16"/>
+          <circle cx="32" cy="36" r="4"/>
+        </svg>
+        <strong>Cockpit</strong>Serverhantering
+      </a>
+      <button data-dialog="rex" aria-haspopup="dialog">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="7" y="16" width="42" height="35" rx="6"/>
+          <path d="M16 16v-2a6 6 0 0 1 6-6h29a6 6 0 0 1 6 6v23a6 6 0 0 1-6 6h-2M17 27l7 6-7 6m12 0h9"/>
+        </svg>
+        <strong>Rex</strong>Terminalsessioner
+      </button>
+      <button data-dialog="ssh" aria-haspopup="dialog">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="12" y="26" width="40" height="28" rx="6"/>
+          <path d="M20 26v-6a12 12 0 0 1 24 0v6M32 39v6"/>
+          <circle cx="32" cy="38" r="2"/>
+        </svg>
+        <strong>SSH</strong>Fjärrinloggning
+      </button>
+    </nav>
+    <footer>NixOS <span>·</span> Tailscale</footer>
+  </main>
+  <dialog id="rex" aria-labelledby="rex-title">
+    <button aria-label="Stäng">×</button>
+    <h2 id="rex-title">Rex</h2>
+    <p>Serveradress i Rex Pocket</p>
+    <code>http://lattepanda:7297</code>
+    <p>Lista sessioner i terminalen</p>
+    <code>rex -S http://lattepanda:7297 ls</code>
+    <a href="https://lattepanda:9090/system/terminal">Öppna terminalen i Cockpit ↗</a>
+  </dialog>
+  <dialog id="ssh" aria-labelledby="ssh-title">
+    <button aria-label="Stäng">×</button>
+    <h2 id="ssh-title">SSH</h2>
+    <p>Anslut med din SSH-nyckel</p>
+    <code>ssh erik@lattepanda</code>
+    <a href="ssh://erik@lattepanda">Öppna SSH-klient ↗</a>
+    <a href="https://lattepanda:9090/system/terminal">Öppna terminalen i Cockpit ↗</a>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,78 @@
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  background: radial-gradient(ellipse at 15% 0, #162a32, transparent 56%), #0b111c;
+  color: #f5f8ff;
+  font: 16px system-ui, sans-serif;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+}
+main { width: min(92vw, 980px); padding: 48px 0 }
+header { display: flex; align-items: center; gap: 16px; margin-bottom: 36px }
+h1 { margin: 0; font-size: clamp(24px, 4vw, 38px); letter-spacing: -.05em }
+.clock { margin-left: auto; text-align: right; color: #adbcca; font-size: 14px }
+time { font-size: 28px; color: white; font-variant-numeric: tabular-nums }
+nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px }
+button { font: inherit; cursor: pointer }
+nav > * {
+  --accent: #ffce69;
+  --tint: #684728;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  color: #c1ccda;
+  font-size: 15px;
+  padding: 24px;
+  min-height: 210px;
+  text-decoration: none;
+  border-radius: 22px;
+  background: url(waves.svg) center / cover, radial-gradient(ellipse at top right, var(--tint), transparent 80%), #182232;
+  border: 1px solid #ffffff1a;
+  transition: transform .18s, border-color .18s;
+}
+nav > :nth-child(2) { --accent: #5ddaff; --tint: #105771 }
+nav > :nth-child(3) { --accent: #ff976f; --tint: #843e2e }
+nav > :nth-child(4) { --accent: #8bf4c4; --tint: #146055 }
+nav > :nth-child(5) { --accent: #ccb1ff; --tint: #523c81 }
+nav > :nth-child(6) { --accent: #9cbeff; --tint: #304b86 }
+nav > *::after { content: '↗'; position: absolute; top: 20px; right: 24px; color: var(--accent); font-size: 23px }
+nav button::after { content: '⋯' }
+nav > *:hover { border-color: var(--accent); transform: translateY(-3px) }
+:focus-visible { outline: 3px solid #a0efcf; outline-offset: 3px }
+nav img, nav svg { width: 68px; height: 68px; margin-bottom: auto; border-radius: 50% }
+nav img { background: white }
+nav svg {
+  background: #101927;
+  stroke: var(--accent);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  padding: 8px;
+}
+strong { color: white; font-size: 24px; letter-spacing: -.03em; margin: 20px 0 2px }
+footer { margin-top: 28px; color: #97a8bb; text-align: center; font-size: 13px }
+footer span { color: #a0efcf; padding: 0 6px }
+dialog { width: min(92vw, 430px); background: #192535; color: white; padding: 26px; border: 1px solid #425068; border-radius: 20px }
+dialog::backdrop { background: #050912cb }
+dialog button { float: right; background: transparent; border: 0; color: white; font-size: 26px }
+h2 { margin-top: 0 }
+code { display: block; background: #0c1520; padding: 12px; border-radius: 8px; overflow-wrap: anywhere; user-select: all }
+dialog a { display: block; margin-top: 22px; color: #a0efcf }
+@media (max-width: 680px) {
+  main { padding: 24px 0 }
+  header { gap: 8px; margin-bottom: 20px }
+  header img { width: 36px; height: 36px }
+  time { font-size: 19px }
+  .clock { font-size: 11px }
+  nav { grid-template-columns: repeat(2, 1fr); gap: 10px }
+  nav > * { min-height: 160px; padding: 14px; font-size: 13px; border-radius: 16px }
+  nav > *::after { top: 10px; right: 14px }
+  nav img, nav svg { width: 54px; height: 54px }
+  strong { font-size: 20px }
+}
+@media (max-width: 365px) { #date { display: none } }
+@media (prefers-reduced-motion: reduce) { nav > *:hover { transform: none } }

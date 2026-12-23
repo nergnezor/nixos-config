@@ -85,6 +85,12 @@
       };
     in
     {
+      nixosConfigurations.lattepanda = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        specialArgs.rexPackage = rex.packages.x86_64-linux.rex;
+        modules = [ ./hosts/lattepanda.nix ];
+      };
+
       # The main install on the HP: nvme0n1p2 (ESP) + p3 (root) + p5 (/home),
       # see PARTITION-RUNBOOK.md.
       nixosConfigurations.nixos-eval = mkHost {

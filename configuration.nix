@@ -1,6 +1,6 @@
 { config, pkgs, ... }:
 {
-  nixpkgs.config.allowUnfree = true; # vivaldi, vscode, claude-code
+  nixpkgs.config.allowUnfree = true; # vivaldi, claude-code
   # So `nix-build` / androidenv compositions can fetch the SDK without an
   # interactive license prompt (optional; day-to-day builds use ~/Android/Sdk).
   nixpkgs.config.android_sdk.accept_license = true;

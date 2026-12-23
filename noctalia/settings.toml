@@ -31,7 +31,18 @@ end = [
 ]
 position = "bottom"
 radius = 10
-start = [ "launcher", "wallpaper", "workspaces", "active_window", "widget", "nix-monitor", "status", "stlink", "minime-firmware", "pulse" ]
+start = [
+    "launcher",
+    "wallpaper",
+    "workspaces",
+    "active_window",
+    "widget",
+    "nix-monitor",
+    "status",
+    "stlink",
+    "minime-firmware",
+    "pulse"
+]
 thickness = 20
 
     [bar.default.monitor.DP-1]
@@ -379,7 +390,7 @@ behavior_order = [ "screen-off", "lock-and-suspend", "idle-behavior" ]
 auto_locate = true
 
 [lockscreen]
-blur_intensity = 0.11999999731779099
+blur_intensity = 0.21999999508261681
 blurred_desktop = true
 enabled = true
 lock_before_suspend = true
@@ -546,8 +557,8 @@ enabled = [
     "tordex/nvtop",
     "davemhammer/tailscale",
     "dunarand/tmux-provider",
-    "erik/minime-firmware",
-    "erik/stlink"
+    "erik/stlink",
+    "erik/minime-firmware"
 ]
 
     [[plugins.source]]
@@ -598,8 +609,8 @@ source = "community"
 wallpaper_scheme = "m3-content"
 
     [theme.templates]
-    builtin_ids = [ "btop", "gtk3", "gtk4", "kcolorscheme", "kitty", "niri", "qt" ]
-    community_ids = [ "claude-code", "spicetify", "neovim", "vscode", "steam", "lazygit", "tmux" ]
+    builtin_ids = [ "btop", "gtk3", "gtk4", "ghostty", "kcolorscheme", "kitty", "labwc", "niri", "qt", "scroll" ]
+    community_ids = [ "claude-code", "spicetify", "neovim", "steam", "lazygit", "tmux" ]
 
 [wallpaper]
 fill_mode = "center"
@@ -627,12 +638,15 @@ fill_mode = "center"
 type = "raycursive/niri-displays:bar"
 
 [widget.clock]
-color = "primary"
-font_scale = 1.5
+color = "secondary"
+font_scale = 1.6599999999999999
 font_weight = 700
 
 [widget.cpu]
 visualization = "graph"
+
+[widget.minime-firmware]
+type = "erik/minime-firmware:status"
 
 [widget.nix-monitor]
 type = "avivbintangaringga/nix-monitor:nix-monitor"
@@ -654,6 +668,3 @@ type = "erik/stlink:status"
 
 [widget.widget]
 type = "tphilippot/git_companion:widget"
-
-[widget.minime-firmware]
-type = "erik/minime-firmware:status"

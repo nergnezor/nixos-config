@@ -53,7 +53,7 @@ files=(
 #                                Settings Sync had just written
 #   ~/.config/kitty/{current-theme,dank-theme,dank-tabs}.conf, themes/*, and
 #                                every other generated theme file (gtk,
-#                                btop, lazygit, qt, vscode) -- noctalia
+#                                btop, lazygit, qt) -- noctalia
 #                                writes those from [theme.templates], see
 #                                noctalia/sync.sh
 #   ~/.local/state/noctalia/*    noctalia/sync.sh owns that one
