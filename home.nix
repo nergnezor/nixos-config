@@ -118,6 +118,7 @@ in
       commandLineArgs = "${videoFrameFix} ${halfPageScroll},${config.xdg.configHome}/github-call-map";
     })
     chromium      # arrow-key spatial navigation, see the let binding
+    tor-browser
     chimaera
     guvcview      # USB camera viewer with v4l2 controls
     bottom        # Task Manager binds in niri/noctalia/binds.kdl run btm in kitty
