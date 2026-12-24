@@ -5,6 +5,12 @@ HLS-jobb från WD lämnar skriptet över argument och filbeskrivare till
 `runner` via `codec.sock`. Android startar `ffmpeg-android` med MediaCodec.
 Övriga jobb går till Jellyfins vanliga FFmpeg.
 
+För progressiv H.264 High 10 i SDR upp till 1080p avkodar FFmpeg på
+processorn och MediaCodec kodar till 8 bitar. Skriptet känner igen
+Androids HLS-jobb utan angiven kodare och Direct Stream med H.264 i MPEG-TS.
+Om WD inte svarar på formatkontrollen kan skriptet återanvända den senaste
+High 10-kontrollen för samma adress i en timme.
+
 Videokretsen kodar H.264. För HEVC med HDR10 eller HLG kan skriptet välja
 Jellyfins BT.2390-filter för 720p och 1080p. Processorn sköter färgkonverteringen.
 Android kan välja mjukvaruavkodning även när MediaCodec används.

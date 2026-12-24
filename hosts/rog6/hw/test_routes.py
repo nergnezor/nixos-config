@@ -72,3 +72,74 @@ with patch('subprocess.run') as ffprobe:
         assert 'colorspace='+tag in result[result.index('-vf')+1]
     result=route(args)[0]
     assert result[result.index('-vf')+1].count('setparams=')==1
+
+android = ['-i', src.replace('19851', '19852'), '-threads', '0', '-sn', '-copyts',
+           '-f', 'hls', '-hls_time', '3', '-hls_segment_type', 'mpegts',
+           '-hls_base_url', 'hls/id/', '-hls_segment_filename', cache+'/a%d.ts',
+           '-hls_playlist_type', 'event', cache+'/a.m3u8']
+with patch('subprocess.run') as ffprobe:
+    def high10(**changes):
+        return probe(**dict(dict(codec_name='h264', pix_fmt='yuv420p10le',
+                                 width=1920, height=1080), **changes))
+
+    ffprobe.return_value = high10()
+    prepare = w['prepare_high10']
+    prepared = prepare(android)
+    assert 'format=yuv420p' in prepared and 'libx264' in prepared
+    assert '3' in prepared and 'expr:gte(t,n_forced*3)' in prepared
+    encoded = route(prepared)[0]
+    assert encoded.count('h264_mediacodec') == 1
+    assert encoded.index('h264_mediacodec') > encoded.index('-i')
+    assert encoded[encoded.index('-vf')+1].endswith('format=nv12')
+    for extra in (['-codec:v:0','copy'], ['-vn'], ['-map','0:1'], ['-vf','scale=640:360']):
+        assert prepare(extra + android) == extra + android
+    for change in (dict(codec_name='hevc'), dict(pix_fmt='yuv420p'), dict(width=3840),
+                   dict(color_transfer='smpte2084'), dict(field_order='tt')):
+        ffprobe.return_value = high10(**change)
+        assert prepare(android) == android
+    assert prepare([]) == []
+
+with patch('subprocess.run', return_value=high10()) as ffprobe, patch.dict(
+        route.__globals__, run=lambda converted: 0):
+    assert w['main'](android) == 0
+    assert ffprobe.call_count == 1
+
+with patch('subprocess.run', return_value=high10()), patch.dict(
+        route.__globals__, run=lambda converted: 1), patch('os.execv') as fallback:
+    w['main'](android)
+    assert 'format=yuv420p' in fallback.call_args.args[1]
+print('High 10 OK')
+
+direct = ['-i', src, '-map', '0:0', '-map', '0:2', '-map', '-0:s',
+          '-codec:v:0', 'copy', '-bsf:v', 'h264_mp4toannexb', '-start_at_zero',
+          '-codec:a:0', 'libmp3lame', '-copyts', '-f', 'hls', '-hls_time', '6',
+          '-hls_segment_type', 'mpegts', '-hls_segment_filename', cache+'/d%d.ts',
+          '-hls_playlist_type', 'vod', cache+'/d.m3u8']
+with patch('subprocess.run', return_value=high10()) as ffprobe:
+    prepared = prepare(direct)
+    assert 'copy' not in prepared and '-bsf:v' not in prepared
+    assert '0:2' in prepared and 'libmp3lame' in prepared
+    assert 'expr:gte(t,n_forced*6)' in prepared
+    assert route(prepared)[0].count('h264_mediacodec') == 1
+    for old,new in (('0:0','0:3'),('h264_mp4toannexb','other'),(src,'http://other/video'),
+                    ('mpegts','fmp4'),(direct[-1],'/tmp/other.m3u8')):
+        other = [new if arg == old else arg for arg in direct]
+        assert prepare(other) == other
+    ffprobe.return_value = high10(pix_fmt='yuv420p')
+    assert prepare(direct) == direct
+print('Direct Stream OK')
+
+import tempfile
+with tempfile.TemporaryDirectory() as tmp, patch.dict(route.__globals__, CACHE=Path(tmp)), patch('subprocess.run') as ffprobe:
+    probe_wd = w['probe']
+    ffprobe.return_value = high10()
+    info = probe_wd(src)
+    ffprobe.side_effect = subprocess.CalledProcessError(1, [])
+    assert probe_wd(src) == info
+    try:
+        probe_wd(src+'-other')
+    except subprocess.CalledProcessError:
+        pass
+    else:
+        raise AssertionError('Unrelated source reused cached metadata')
+print('WD retry OK')

@@ -1,5 +1,8 @@
 #!/nix/store/dq4mi544md92pk74hiz99incqpsi53vr-python3-3.14.10/bin/python3
 import datetime
+import functools
+import hashlib
+import time
 import json
 import os
 from pathlib import Path
@@ -31,7 +34,84 @@ def video(source):
     return json.loads(result.stdout)['streams'][0]
 
 
-def convert(args):
+def high10(info):
+    return (info['codec_name'] == 'h264' and info.get('pix_fmt') == 'yuv420p10le'
+            and info['width'] <= 1920 and info['height'] <= 1080
+            and info.get('field_order', 'unknown') in ('unknown', 'progressive')
+            and info.get('color_transfer') not in ('smpte2084', 'arib-std-b67'))
+
+
+def probe(source):
+    cache = CACHE / 'last-high10.json'
+    key = hashlib.sha256(source.encode()).hexdigest()
+    for attempt in range(3):
+        try:
+            info = video(source)
+            break
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            try:
+                if time.time() - cache.stat().st_mtime < 3600:
+                    item = json.loads(cache.read_text())
+                    if item['source'] == key and high10(item['video']):
+                        log('Using previous High 10 probe')
+                        return item['video']
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+            if attempt == 2 or isinstance(error, subprocess.TimeoutExpired):
+                raise
+            log('Retry WD probe')
+    try:
+        if high10(info):
+            temp = cache.with_suffix(f'.{os.getpid()}.tmp')
+            temp.write_text(json.dumps(dict(source=key, video=info)))
+            temp.replace(cache)
+        elif cache.exists() and json.loads(cache.read_text())['source'] == key:
+            cache.unlink()
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return info
+
+
+def prepare_high10(args, inspect=probe):
+    required = ('-i', '-f', '-hls_time', '-hls_segment_type', '-hls_segment_filename',
+                '-hls_playlist_type')
+    if not all(args.count(key) == 1 for key in required):
+        return args
+    playlist = args[args.index('-hls_playlist_type')+1]
+    direct = playlist == 'vod'
+    if direct:
+        if args.count('-codec:v:0') != 1 or args.count('-bsf:v') != 1 or '-map' not in args:
+            return args
+        index = args.index('-codec:v:0')
+        if (args[index:index+4] != ['-codec:v:0', 'copy', '-bsf:v', 'h264_mp4toannexb']
+                or args[args.index('-map')+1] != '0:0'):
+            return args
+    elif playlist != 'event' or '-hls_base_url' not in args or '-sn' not in args or '-map' in args:
+        return args
+    if any(arg.startswith(('-c:v', '-vcodec', '-filter', '-vf', '-pix_fmt'))
+           or (arg.startswith('-codec:v') and not (direct and arg == '-codec:v:0'))
+           or arg in ('-c', '-codec', '-vn', '-force_key_frames:0') for arg in args):
+        return args
+    seconds = args[args.index('-hls_time')+1]
+    out = Path(args[-1])
+    source = args[args.index('-i')+1]
+    url = urlsplit(source)
+    if (args[args.index('-f')+1] != 'hls' or args[args.index('-hls_segment_type')+1] != 'mpegts'
+            or seconds not in ('2', '3', '4', '6')
+            or url.scheme != 'http' or url.netloc not in ('127.0.0.1:19851', '127.0.0.1:19852')
+            or out.suffix != '.m3u8' or not out.is_absolute()
+            or not out.resolve().is_relative_to(CACHE.resolve())
+            or Path(args[args.index('-hls_segment_filename')+1]).parent != out.parent
+            or not high10(inspect(source))):
+        return args
+    if direct:
+        args = args[:index] + args[index+4:]
+    return args[:-1] + ['-codec:v:0', 'libx264', '-preset', 'veryfast', '-crf', '19',
+                       '-maxrate', '8000000', '-bufsize', '16000000', '-vf', 'format=yuv420p',
+                       '-force_key_frames:0', f'expr:gte(t,n_forced*{seconds})', args[-1]]
+
+
+def convert(args, inspect=probe):
     def value(key):
         return args[args.index(key)+1] if key in args else ''
 
@@ -63,18 +143,14 @@ def convert(args):
     remaining = vf[deinterlace.end():] if deinterlace else vf
     if not hdr and not re.fullmatch(r'(?:setparams=[\w:=.-]+,)?(?:scale=[\w:()*+.,/\\=-]+,)?format=yuv420p', remaining):
         return
-    try:
-        info = video(source)
-    except subprocess.CalledProcessError:
-        log('Retry WD probe')
-        info = video(source)
+    info = inspect(source)
     codec = info['codec_name']
     if info['width'] > 3840 or info['height'] > 2160:
         return
     if info.get('field_order', 'unknown') not in ('unknown', 'progressive') and not deinterlace:
         return
     # Keep field order available to bwdif and yadif by decoding in FFmpeg.
-    android_decode = not deinterlace and codec in ('hevc', 'h264', 'vp8', 'vp9', 'mpeg4', 'av1')
+    android_decode = not deinterlace and not high10(info) and codec in ('hevc', 'h264', 'vp8', 'vp9', 'mpeg4', 'av1')
     if not android_decode and codec not in ('mpeg2video', 'vc1', 'wmv3', 'h264', 'hevc'):
         return
     if hdr:
@@ -87,7 +163,7 @@ def convert(args):
         output_filter = vf.replace(',tonemapx=', ':flags=fast_bilinear,format=yuv420p10le,tonemapx=')
         output_filter = output_filter.removesuffix('yuv420p') + 'nv12'
     else:
-        if (info.get('pix_fmt') != 'yuv420p'
+        if ((info.get('pix_fmt') != 'yuv420p' and not high10(info))
                 or info.get('color_transfer') in ('smpte2084', 'arib-std-b67')):
             return
         filters = vf.removesuffix('format=yuv420p')
@@ -122,7 +198,9 @@ def convert(args):
 
 def main(args):
     try:
-        job = convert(args)
+        inspect = functools.cache(probe)
+        args = prepare_high10(args, inspect)
+        job = convert(args, inspect)
         if job:
             converted, codec, rate = job
             log(f'MediaCodec {codec} -> h264 {rate} bps')

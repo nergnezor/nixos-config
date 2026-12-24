@@ -1,4 +1,4 @@
-config_version = 14
+config_version = 20
 
 [backdrop]
 blur_intensity = 0.25999999418854713
@@ -8,9 +8,9 @@ tint_intensity = 0.669999985024333
 [bar.default]
 background_opacity = 0.4999999888241291
 capsule = true
-capsule_opacity = 0.79999998211860657
+capsule_opacity = 0.7999999821186066
 capsule_radius = 10
-capsule_thickness = 0.99999998137354851
+capsule_thickness = 0.9999999813735485
 center = [ "clock", "audio_visualizer", "date", "spacer_2", "spacer_2", "weather" ]
 concave_edge_corners = false
 end = [
@@ -167,7 +167,7 @@ widget_order = [
     type = "sysmon"
 
         [desktop_widgets.widget."sysmon-cpu@DP-2".settings]
-        background_opacity = 0.80000000000000004
+        background_opacity = 0.8
         background_padding = 0
         display = "graph"
         stat = "cpu_usage"
@@ -185,7 +185,7 @@ widget_order = [
     type = "sysmon"
 
         [desktop_widgets.widget."sysmon-cpu@DP-3".settings]
-        background_opacity = 0.80000000000000004
+        background_opacity = 0.8
         background_padding = 0
         display = "graph"
         stat = "cpu_usage"
@@ -195,7 +195,7 @@ widget_order = [
     box_height = 125.17577362060547
     box_width = 141.26171875
     cx = 2966.017578125
-    cy = 404.50021362304688
+    cy = 404.5002136230469
     output = "DP-2"
     placement_height = 1728.0
     placement_width = 3072.0
@@ -212,7 +212,7 @@ widget_order = [
     box_height = 125.17577362060547
     box_width = 141.26171875
     cx = 3094.017578125
-    cy = 404.50021362304688
+    cy = 404.5002136230469
     output = "DP-3"
     placement_height = 1800.0
     placement_width = 3200.0
@@ -229,7 +229,7 @@ widget_order = [
     box_height = 125.17577362060547
     box_width = 141.26171875
     cx = 2966.017578125
-    cy = 257.07095336914062
+    cy = 257.0709533691406
     output = "DP-2"
     placement_height = 1728.0
     placement_width = 3072.0
@@ -248,7 +248,7 @@ widget_order = [
     box_height = 125.17577362060547
     box_width = 141.26171875
     cx = 3094.017578125
-    cy = 257.07095336914062
+    cy = 257.0709533691406
     output = "DP-3"
     placement_height = 1800.0
     placement_width = 3200.0
@@ -390,7 +390,7 @@ behavior_order = [ "screen-off", "lock-and-suspend", "idle-behavior" ]
 auto_locate = true
 
 [lockscreen]
-blur_intensity = 0.21999999508261681
+blur_intensity = 0.2199999950826168
 blurred_desktop = true
 enabled = true
 lock_before_suspend = true
@@ -423,7 +423,7 @@ widget_order = [
     type = "login_box"
 
         [lockscreen_widgets.widget."lockscreen-login-box@DP-1".settings]
-        background_color = "surface_variant"
+        background_color = "surface_container"
         background_opacity = 0.88
         background_radius = 12.0
         center_password_text = false
@@ -450,7 +450,7 @@ widget_order = [
     type = "login_box"
 
         [lockscreen_widgets.widget."lockscreen-login-box@DP-2".settings]
-        background_color = "surface_variant"
+        background_color = "surface_container"
         background_opacity = 0.88
         background_radius = 12.0
         center_password_text = false
@@ -477,7 +477,7 @@ widget_order = [
     type = "login_box"
 
         [lockscreen_widgets.widget."lockscreen-login-box@DP-3".settings]
-        background_color = "surface_variant"
+        background_color = "surface_container"
         background_opacity = 0.88
         background_radius = 12.0
         center_password_text = false
@@ -504,7 +504,7 @@ widget_order = [
     type = "login_box"
 
         [lockscreen_widgets.widget."lockscreen-login-box@DP-4".settings]
-        background_color = "surface_variant"
+        background_color = "surface_container"
         background_opacity = 0.88
         background_radius = 12.0
         center_password_text = false
@@ -531,7 +531,7 @@ widget_order = [
     type = "login_box"
 
         [lockscreen_widgets.widget."lockscreen-login-box@HDMI-A-1".settings]
-        background_color = "surface_variant"
+        background_color = "surface_container"
         background_opacity = 0.88
         background_radius = 12.0
         center_password_text = false
@@ -599,7 +599,7 @@ screen_time_enabled = true
     directory = "/home/erik/Pictures/Screenshots"
 
     [shell.shadow]
-    alpha = 0.78999998234212399
+    alpha = 0.789999982342124
     direction = "down_left"
 
 [theme]
@@ -639,7 +639,7 @@ type = "raycursive/niri-displays:bar"
 
 [widget.clock]
 color = "secondary"
-font_scale = 1.6599999999999999
+font_scale = 1.66
 font_weight = 700
 
 [widget.cpu]
