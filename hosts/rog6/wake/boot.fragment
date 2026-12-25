@@ -1,0 +1,4 @@
+if test -r rog-services/jelly-wake.zip && test -r rog-services/jelly-wake-start
+then
+ /system/bin/sh rog-services/jelly-wake-start </dev/null >/dev/null 2>&1 &
+fi

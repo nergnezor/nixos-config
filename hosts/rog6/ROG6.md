@@ -31,3 +31,12 @@ Status läser slutet av wdmedia.log var 30:e sekund och sparar antal
 SMB-timeouter per sekund i metrics.sqlite i sju dagar utan filnamn.
 Omförsök räknas var för sig. Jämför tidpunkten med Jellyfins logg och
 de separata anslutningsproven. Äldre fel kan saknas efter omstart.
+
+För RAZR:s H.264-spellistor används fyra sekunders segmentmål. Ersätt
+DEVICE_ID i query-villkoret med det faktiska enhets-ID:t utan regex-escaping.
+Jellyfin skickar längden vidare till FFmpeg. Faktisk längd beror på
+nyckelbilderna. Kontrollera även att det går att söka i videon.
+
+## Strömhantering vid uppspelning
+
+Se [JellyWake](wake/README.md) för start, kontroll och återställning av det partiella väckningslåset.

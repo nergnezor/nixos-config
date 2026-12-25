@@ -1,3 +1,12 @@
+  @razrHls {
+   method GET
+   path /Videos/*/master.m3u8
+   query DeviceId=DEVICE_ID
+   query VideoCodec=h264
+  }
+  uri @razrHls query {
+   segmentLength 4
+  }
   @razrPlayback {
    method POST
    path_regexp (?i)^/Items/[0-9a-f-]+/PlaybackInfo/?$

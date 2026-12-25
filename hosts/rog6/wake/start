@@ -1,0 +1,8 @@
+#!/system/bin/sh
+set -eu
+umask 077
+cd /data/data/com.termux.nix/files/home/rog-services
+exec 0>>jelly-wake.lock
+flock -n 0 || exit 0
+export CLASSPATH="$PWD/jelly-wake.zip"
+exec /system/bin/app_process /system/bin JellyWake >>jelly-wake.log 2>&1
