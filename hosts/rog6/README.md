@@ -119,3 +119,5 @@ och Medier. Android-apparnas signeringsnycklar finns separat under
 `immich-20261223T133409Z.dump` finns i katalogen `20261223T133409Z/`.
 På WD finns motsvarande databasfil i `backup:` och konfigurations- och
 byggarkiven i `backup:config/rog6-20261223T140458Z/`.
+
+Se [Jellyfin på ROG 6](ROG6.md) för RAZR, WD-länkar och övervakning.

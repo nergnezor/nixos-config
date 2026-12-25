@@ -1,0 +1,87 @@
+--- a/arr/rogstatus.py
++++ b/arr/rogstatus.py
+@@ -202,4 +202,35 @@
+ 
+ 
++def wd_events(path):
++    # Re-read a bounded tail so restarts and truncated logs need no cursor.
++    from datetime import datetime, timezone
++    counts = {}
++    with path.open('rb') as log:
++        log.seek(max(0, os.fstat(log.fileno()).st_size - 524288))
++        for line in log:
++            if b'ERROR' not in line or b':445' not in line or b'timeout' not in line.lower():
++                continue
++            try:
++                stamp = datetime.strptime(line[:19].decode('ascii'), '%Y/%m/%d %H:%M:%S')
++            except ValueError:
++                continue
++            t = int(stamp.replace(tzinfo=timezone.utc).timestamp())
++            counts[t] = counts.get(t, 0) + 1
++    return counts
++
++
++def update_wd(db, now):
++    cutoff = now - 7*DAILY
++    db.execute('CREATE TABLE IF NOT EXISTS wd_timeout(t INTEGER PRIMARY KEY, attempts INTEGER)')
++    db.execute('DELETE FROM wd_timeout WHERE t < ?', (cutoff,))
++    try:
++        counts = wd_events(ROOT/'wdmedia.log')
++    except OSError:
++        return False
++    db.executemany('INSERT INTO wd_timeout VALUES(?,?) ON CONFLICT(t) DO UPDATE SET attempts=excluded.attempts WHERE excluded.attempts > attempts',
++                   [(t,n) for t,n in counts.items() if cutoff <= t <= now])
++    return True
++
++
+ def collect():
+     prev = counters(),traffic()
+@@ -213,4 +244,5 @@
+                 prev = cur
+                 with db:
++                    row['wdLog'] = update_wd(db, row['t'])
+                     db.execute('INSERT OR REPLACE INTO samples VALUES(?,?)',(row['t'],json.dumps(row)))
+                     db.execute('DELETE FROM samples WHERE t < ?', (row['t']-7*DAILY,))
+@@ -226,4 +258,6 @@
+         rows = [json.loads(v) for v, in db.execute(
+             'SELECT data FROM samples WHERE t>=? ORDER BY t',(start,))]
++        wd = db.execute('SELECT sum(attempts),max(t) FROM wd_timeout WHERE t>=?', (start,)).fetchone()
++    smb = [r['services']['WD · SMB'] for r in rows if 'WD · SMB' in r.get('services',{})]
+     points = []
+     for row in rows:
+@@ -235,5 +269,5 @@
+     if rows:
+         rows[-1]['services'] = {k:v for k,v in rows[-1].get('services', {}).items() if k in CHECKS}
+-    return dict(last=rows[-1] if rows else None, points=points, step=interval, battery=battery())
++    return dict(wd=dict(attempts=wd[0] or 0, latest=wd[1], missed=smb.count(None), peak=max((x for x in smb if x is not None), default=None)), last=rows[-1] if rows else None, points=points, step=interval, battery=battery())
+ 
+ 
+@@ -355,4 +389,6 @@
+             raise ValueError('missing owner')
+         with closing(sqlite3.connect(DB)) as db:
++            with db:
++                update_wd(db, int(time.time()))
+             db.execute('CREATE TABLE IF NOT EXISTS samples(t INTEGER PRIMARY KEY,data TEXT NOT NULL)')
+         (HERE/'rogstatus.pid').write_text(str(os.getpid()))
+--- a/arr/status.html
++++ b/arr/status.html
+@@ -63,4 +63,5 @@
+ <div id="encoding"></div>
+ <div id="power" role="status"></div>
++<article id="wdMonitor" hidden></article>
+ <div id="charts"></div>
+ <div id="stats"></div>
+@@ -153,4 +154,13 @@
+ function draw(){
+  showPower(data.battery)
++ const wd=data.wd, panel=$('#wdMonitor')
++ if(wd){
++  panel.hidden=false
++  panel.style.color=wd.attempts||wd.missed||!data.last.wdLog?'#ffbc73':''
++  panel.textContent='WD · Medier · '+times[span]+' — '+wd.attempts+' SMB-försök med timeout'+
++   (wd.latest?' (senast '+clock(wd.latest,true)+')':'')+
++   ' · Längsta anslutningstid '+fmt(wd.peak,0)+' ms · '+wd.missed+' misslyckade anslutningsprov'+
++   (data.last.wdLog?'':' · Medieloggen saknar mätvärde')
++ }
+  const l=data.last, services=Object.entries(l.services)
+  const primary=['Jellyfin','Immich','Radarr','Sonarr','Transmission','WD · SMB']

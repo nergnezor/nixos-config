@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 from urllib.parse import urlsplit
@@ -196,10 +197,53 @@ def convert(args, inspect=probe):
     return result, codec, rate
 
 
+def wd_remux(args):
+    # Only reduce probing for mapped H.264 + audio stream copies from WD.
+    def value(flag):
+        return args[args.index(flag)+1] if args.count(flag)==1 else None
+    if (args[:4] != ['-analyzeduration','200M','-probesize','1G']
+            or value('-f') != 'hls' or value('-hls_playlist_type') != 'vod'
+            or value('-codec:v:0') != 'copy' or value('-codec:a:0') != 'copy'
+            or value('-bsf:v') != 'h264_mp4toannexb'
+            or [args[i+1] for i,x in enumerate(args) if x=='-map'] != ['0:0','0:1','-0:s']):
+        return args
+    url = urlsplit(value('-i') or '')
+    if (url.scheme != 'http' or url.netloc not in ('127.0.0.1:19851','127.0.0.1:19852')
+            or not url.path.lower().endswith('.mkv')):
+        return args
+    return ['-analyzeduration','3M','-probesize','5M',*args[4:]]
+
+
+def known_8bit(args, logs=HERE.parent/'data/log'):
+    # Jellyfin writes the selected streams and command before launching FFmpeg.
+    # Require the exact command, including the unique HLS output, or probe normally.
+    if wd_remux(args) is args:
+        return False
+    try:
+        for path in logs.glob('FFmpeg.Remux-*.log'):
+            if abs(time.time() - path.stat().st_mtime) > 30:
+                continue
+            with path.open('rb') as f:
+                header = f.readline(131072)
+                if f.readline(8).strip() or shlex.split(f.readline(32768).decode())[1:] != args:
+                    continue
+            data = json.loads(header)
+            if data['Path'] != args[args.index('-i')+1]:
+                continue
+            return any(s.get('Index') == 0 and s.get('Codec') == 'h264'
+                       and s.get('BitDepth') == 8 and s.get('PixelFormat') == 'yuv420p'
+                       for s in data['MediaStreams'])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return False
+
+
 def main(args):
     try:
         inspect = functools.cache(probe)
-        args = prepare_high10(args, inspect)
+        if not known_8bit(args):
+            args = prepare_high10(args, inspect)
+        args = wd_remux(args)
         job = convert(args, inspect)
         if job:
             converted, codec, rate = job

@@ -1,0 +1,8 @@
+  @razrPlayback {
+   method POST
+   path_regexp (?i)^/Items/[0-9a-f-]+/PlaybackInfo/?$
+   header_regexp Authorization (?i)DeviceId[^,]*DEVICE_ID_REGEX
+  }
+  uri @razrPlayback query {
+   EnableDirectPlay false
+  }

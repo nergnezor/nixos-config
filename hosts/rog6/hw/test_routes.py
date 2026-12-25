@@ -143,3 +143,23 @@ with tempfile.TemporaryDirectory() as tmp, patch.dict(route.__globals__, CACHE=P
     else:
         raise AssertionError('Unrelated source reused cached metadata')
 print('WD retry OK')
+
+import shlex
+remux = ['-analyzeduration','200M','-probesize','1G'] + [
+    {src:src+'.mkv','0:2':'0:1','libmp3lame':'copy'}.get(a,a) for a in direct]
+assert w['wd_remux'](remux)[1:4] == ['3M','-probesize','5M']
+assert w['wd_remux'](direct) == direct
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp)/'FFmpeg.Remux-test.log'
+    stream = dict(Index=0, Codec='h264', BitDepth=8, PixelFormat='yuv420p')
+    def write_header():
+        path.write_text(json.dumps(dict(Path=src+'.mkv',MediaStreams=[stream]))+'\n\nffmpeg '+shlex.join(remux)+'\n')
+    write_header()
+    assert w['known_8bit'](remux,Path(tmp))
+    assert not w['known_8bit'](remux[:-1]+['other.m3u8'],Path(tmp))
+    stream.update(BitDepth=10,PixelFormat='yuv420p10le')
+    write_header()
+    assert not w['known_8bit'](remux,Path(tmp))
+    path.write_text('incomplete')
+    assert not w['known_8bit'](remux,Path(tmp))
+print('WD remux OK')
