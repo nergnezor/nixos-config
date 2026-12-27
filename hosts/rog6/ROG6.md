@@ -20,7 +20,16 @@ ffprobe när Jellyfins färska remuxlogg matchar hela kommandot och källan.
 Vid osäkerhet används den vanliga kontrollen för High 10.
 Kör `python3 hw/test_routes.py` från hosts/rog6.
 
-## WD i Mediers status
+## Mediers status
+
+Medier uppskattar återstående batteritid från nivåfallet under högst
+ett dygn sedan senaste upptäckta laddning. Minst fyra timmar och tre
+procentenheters fall krävs. Tidsvalet för diagrammen påverkar inte prognosen.
+
+Sedan 2026-12-27 visar Mediers status fyra tidsintervall och fyra diagram
+för CPU/GPU, RAM, nätverk samt batterinivå och nettoeffekt. WD-diagnostik och kopior finns kvar i
+status-API:t. Vid återställning av den äldre webbsidan med WD-panelen
+kan status-compact.patch appliceras efter wd-monitor.patch.
 
 Den privata statuskoden ingår i konfigurationskopian. På äldre kopior
 kan wd-monitor.patch appliceras med git apply från rog-services efter

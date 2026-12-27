@@ -1,0 +1,257 @@
+--- a/arr/status.html
++++ b/arr/status.html
+@@ -12,7 +12,7 @@
+ h1,h2,p{margin:0}h1{font-size:20px;letter-spacing:-.7px}h2{font-size:13px}
+ small,p,.legend,#stamp{font-size:11px;color:var(--dim)}
+ aside{text-align:center;overflow-wrap:anywhere}
+-article,#playing,#encoding>div,header,.service,nav,details{background:#060c12;border:1px solid #394957;border-radius:22px;padding:12px;min-width:0}
++article,#playing,#encoding>div,header,.service,nav{background:#060c12;border:1px solid #394957;border-radius:22px;padding:12px;min-width:0}
+ header,.service{flex-direction:column;padding:11px 1px;margin-bottom:9px}
+ header{border-radius:34px}
+ #state{color:var(--green);font-size:11px;font-weight:600}
+@@ -29,19 +29,13 @@
+ .values{font-size:18px;letter-spacing:-.4px;margin:5px 0}
+ .values small{color:inherit;font-weight:500;font-size:10px}
+ .legend{margin-top:3px}
++#remaining{font-size:13px;font-weight:600;color:var(--green)}
++.stale #remaining{display:none}
+ svg{display:block;width:100%;margin-top:8px;overflow:visible}
+ .plot{position:relative;cursor:crosshair}
+ .tip{display:none;pointer-events:none;position:absolute;top:0;padding:5px;border-radius:6px;border:1px solid #405474;background:#091221;font-size:11px;z-index:1}
+-#backups{font-size:11px;color:var(--dim);line-height:1.6}
+-#power{color:var(--green);font-size:13px;font-weight:600;margin:0 6px 12px}
+-#power small{display:block;font-weight:400;margin-top:3px}
+ #stats{font-size:11px;color:var(--dim);padding:10px 2px;flex-wrap:wrap}
+ #stats b{font-weight:500;color:#e3edf8}
+-details{grid-column:1/-1;margin-top:8px}
+-summary{cursor:pointer;color:#a8bed9;font-size:13px;padding:5px}
+-#more{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));margin-top:10px}
+-#more .service{margin:0;text-align:center;padding:6px}
+-details p{line-height:1.5;margin:10px 0}
+ #encoding>div,#playing{margin-bottom:9px;color:#c9b2ff;font-size:12px;overflow-wrap:anywhere}
+ #encoding b{display:flex;justify-content:space-between;gap:4px;color:#ff74bf;margin-bottom:4px}
+ progress{display:block;accent-color:#bd9cff;height:5px;width:100%;margin-top:7px}
+@@ -61,20 +55,13 @@
+ <nav aria-label="Tidsintervall"></nav>
+ <div id="playing" hidden></div>
+ <div id="encoding"></div>
+-<div id="power" role="status"></div>
+-<article id="wdMonitor" hidden></article>
+ <div id="charts"></div>
+ <div id="stats"></div>
+-<div id="backups"></div>
+ </section>
+-<details><summary id="expand">Fler tjänster</summary>
+-<div id="more"></div>
+-<p>Svarstiderna gäller anrop och anslutningar från ROG 6. Batterieffekten uppskattas med 8 V. Vid laddning visas bara batteriets nettoflöde. CPU är uppskattad. ”Körs” visar enbart processens status. GPU visar ett streck om Android saknar ett giltigt mätintervall. Historiken sparas i sju dagar.</p></details>
+-
+ </main>
+ <script>
+ const $=s=>document.querySelector(s)
+-const times={'900':'15 min','3600':'1 tim','21600':'6 tim','86400':'24 tim','604800':'7 d'}
++const times={'900':'15 min','3600':'1 tim','21600':'6 tim','86400':'24 tim'}
+ const fmt=(n,d=1)=>n==null?'–':n.toLocaleString('sv-SE',{maximumFractionDigits:d})
+ const clock=(t,date=false)=>new Date(t*1000).toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit',...(date?{day:'numeric',month:'short'}:{})})
+ const green='#62e1b4',blue='#78b7ff',gold='#ffe541'
+@@ -91,25 +78,28 @@
+  }
+  $('nav').append(b)
+ }
+-function graph(title,caption,ids,colors,unit,min,max){
++function graph(title,caption,ids,colors,unit,min,max,watts=0){
+  const end=data.last.t, start=end-span
+- const points=ids[0]===9?data.points.map(p=>[...p.slice(0,9),p[9]==null?null:p[9]/3600]):data.points
++ const points=data.points
+  const article=document.createElement('article')
+  $('#charts').append(article)
+- const digits=['Mbit/s','W'].includes(unit)?2:1
+- const val=p=>ids.map((k,i)=>'<span style="color:'+colors[i]+'">'+(unit==='Mbit/s'?i?'↑ ':'↓ ':'')+fmt(p[k],digits)+(unit==='%'?' %':'')+'</span>').join(' ')
++ const digits=unit==='Mbit/s'?2:1
++ const val=p=>watts
++  ? '<span style="color:'+colors[0]+'">'+fmt(p[8],0)+' %</span> <span style="color:'+colors[1]+'">'+(p[7]>0?'+':'')+fmt(p[7],2)+' W</span>'
++  : ids.map((k,i)=>'<span style="color:'+colors[i]+'">'+(unit==='Mbit/s'?i?'↑ ':'↓ ':'')+fmt(p[k],digits)+(unit==='%'?' %':'')+'</span>').join(' ')
+  const value=val(points.at(-1)||[])
+- article.innerHTML='<div class="title">'+title+'</div><div class="values">'+value+(unit==='%'?'':'<small>'+unit+'</small>')+'</div><div class="legend">'+caption+'</div><div class="plot"></div>'
++ article.innerHTML='<div class="title">'+title+'</div><div class="values">'+value+(unit==='%'||watts?'':'<small>'+unit+'</small>')+'</div><div class="legend">'+caption+'</div><div class="plot"></div>'
+  const plot=article.lastChild
+- const width=plot.clientWidth, w=width-25, h=53
+- const x=t=>25+w*(t-start)/span, y=n=>h-h*(n-min)/(max-min)
++ const width=plot.clientWidth, w=width-25-(watts?32:0), h=53
++ const x=t=>25+w*(t-start)/span, y=(n,i)=>watts&&i===1?h*(1-n/watts)/2:h-h*(n-min)/(max-min)
+  let svg='<svg aria-hidden="true" viewBox="0 -6 '+width+' 82" fill="none" stroke-linecap="round">'
+- const label=(x,y,t,a='end')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+a+'" fill="#91a5bd" font-size="10">'+t+'</text>'
++ const label=(x,y,t,a='end',color='#91a5bd')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+a+'" fill="'+color+'" font-size="10">'+t+'</text>'
+  for(let i=0;i<3;i++){
+   const yy=h*i/2
+-  svg+='<path stroke="#27364b" d="M25 '+yy+'H'+width+'"/>'+label(20,yy+3,fmt(max-i*(max-min)/2,max<=1?2:0))
+- }
+- const stamp=t=>span>86400?new Date(t*1000).toLocaleDateString('sv-SE',{month:'short',day:'numeric'}):clock(t)
++  svg+='<path stroke="#27364b" d="M25 '+yy+'H'+(25+w)+'"/>'+label(20,yy+3,fmt(max-i*(max-min)/2,max<=1?2:0),'end',watts?colors[0]:undefined)
++  if(watts)svg+=label(width,yy+3,(i===0?'+':'')+fmt((1-i)*watts,0),'end',colors[1])
++ }
++ const stamp=t=>clock(t)
+  svg+=label(25,70,stamp(start),'start')+label(width,70,stamp(end))
+  let has=false
+  ids.forEach((k,i)=>{
+@@ -119,12 +109,12 @@
+    if(!line.length)return
+ 
+    has=true
+-   const d='M'+line.map(p=>x(p[0])+','+y(p[k])).join(' L')+(line.length===1?'h-1':'')
++   const d='M'+line.map(p=>x(p[0])+','+y(p[k],i)).join(' L')+(line.length===1?'h-1':'')
+    svg+='<path d="'+d+'" stroke="'+c+'" stroke-width="1.7"/>'
+    line=[]
+   }
+   for(const p of points){
+-   if(p[k]==null||line.length&&(p[0]-line.at(-1)[0]>Math.max(100,2*data.step)||k===9&&p[k]<line.at(-1)[k]))flush()
++   if(p[k]==null||line.length&&(p[0]-line.at(-1)[0]>Math.max(100,2*data.step)))flush()
+    if(p[k]!=null && p[0]>=start)line.push(p)
+   }
+   flush()
+@@ -136,33 +126,60 @@
+   const t=start+span*(e.clientX-plot.getBoundingClientRect().left-25)/w
+   const p=points.reduce((a,b)=>Math.abs(a[0]-t)<Math.abs(b[0]-t)?a:b)
+   const tip=plot.lastChild
+-  tip.innerHTML=clock(p[0],span>=86400)+' · '+val(p)+(unit==='%'?'':' '+unit)
++  tip.innerHTML=clock(p[0],span>=86400)+' · '+val(p)+(unit==='%'||watts?'':' '+unit)
+   tip.style.display='block'
+   tip.style.left=Math.max(0,Math.min(width-tip.offsetWidth,x(p[0])-tip.offsetWidth/2))+'px'
+   setTimeout(()=>tip.style.display='none',3400)
+  }
+ }
+-function showPower(b){
+- const panel=$('#power')
+- if(!b){panel.textContent='Batterieffekt –';return}
+- const ma=Math.abs(b.ua)/1000
+- const direction=b.ua>0?'Till batteriet':b.ua<0?'Från batteriet':'Batterinetto'
+- const detail=document.createElement('small')
+- detail.textContent=fmt(ma,0)+' mA · '+b.percent+' % batteri'
+- panel.replaceChildren(direction+' ≈ '+fmt(ma*.008,2)+' W',detail)
++// Use elapsed time, including Android suspend, rather than counting samples.
++function remaining(points,now,percent){
++ if(!Number.isFinite(percent))return null
++ let oldest=now,level=percent,count=0
++ for(let i=points.length-1;i>=0;i--){
++  const p=points[i],t=p[0]
++  if(t>now)continue
++  if(now-t>86400||oldest-t>7200||p[7]<0)break
++  if(!Number.isFinite(p[8]))continue
++  if(p[8]<level)break
++  oldest=t
++  level=p[8]
++  count++
++ }
++ const drop=level-percent, hours=(now-oldest)/3600
++ if(count<12||hours<4||drop<3)return null
++ return Math.round(percent*hours/drop)
++}
++let day=null
++function showRemaining(){
++ const el=$('#remaining')
++ if(!el||!data)return
++ const b=data.battery
++ let text='Återstående tid –'
++ if(b?.status===2||b?.ua>0)text='Laddar'
++ else if(b?.status===5)text='Fulladdat'
++ else if(day&&b?.status===3&&Date.now()-day.saved<900000){
++  const hours=remaining(day.points,data.last.t,b.percent)
++  if(hours!=null)text=hours<1?'Mindre än 1 tim kvar':'Cirka '+hours+' tim kvar'
++ }
++ el.textContent=text
++}
++async function loadDay(result,windowSize,controller){
++ if(windowSize!==86400&&day&&Date.now()-day.saved<600000)return
++ try{
++  let history=result
++  if(windowSize!==86400){
++   const response=await fetch('/data/86400',{signal:controller.signal,cache:'no-store'})
++   if(!response.ok)return
++   history=await response.json()
++  }
++  if(controller!==request||!history.last||!Array.isArray(history.points))return
++  day={points:history.points,saved:Date.now()}
++  showRemaining()
++ }catch{ /* Keep the main charts usable if history is unavailable. */ }
+ }
+ function draw(){
+- showPower(data.battery)
+- const wd=data.wd, panel=$('#wdMonitor')
+- if(wd){
+-  panel.hidden=false
+-  panel.style.color=wd.attempts||wd.missed||!data.last.wdLog?'#ffbc73':''
+-  panel.textContent='WD · Medier · '+times[span]+' — '+wd.attempts+' SMB-försök med timeout'+
+-   (wd.latest?' (senast '+clock(wd.latest,true)+')':'')+
+-   ' · Längsta anslutningstid '+fmt(wd.peak,0)+' ms · '+wd.missed+' misslyckade anslutningsprov'+
+-   (data.last.wdLog?'':' · Medieloggen saknar mätvärde')
+- }
+- const l=data.last, services=Object.entries(l.services)
++ const l=data.last
+  const primary=['Jellyfin','Immich','Radarr','Sonarr','Transmission','WD · SMB']
+  const bad=primary.filter(key=>l.services[key]==null).length
+  failed=bad>0
+@@ -171,11 +188,8 @@
+  state.textContent=(bad?bad+' utan svar':'6 av 6 aktiva')
+  $('#stamp').textContent=clock(l.t)
+  $('#list').replaceChildren()
+- $('#more').replaceChildren()
+- const rest=services.filter(([name])=>!primary.includes(name)).sort((a,b)=>(a[1]!=null)-(b[1]!=null))
+- const missing=rest.filter(e=>e[1]==null).length
+- $('#expand').textContent='Fler tjänster ('+rest.length+')'+(missing?' · '+missing+' utan svar':'')
+- for(const [name,v] of [...primary.map(k=>[k,l.services[k]]),...rest]){
++ for(const name of primary){
++  const v=l.services[name]
+   const row=document.createElement('div')
+   row.className='service'
+   row.textContent=name
+@@ -183,36 +197,24 @@
+   b.className=v==null?'down':''
+   b.textContent=v==null?'Inget svar':v==='process'?'Körs':v>=1000?fmt(v/1000)+' s':(v||'<1')+' ms'
+   row.append(b)
+-  $(primary.includes(name)?'#list':'#more').append(row)
++  $('#list').append(row)
+  }
+  $('#charts').replaceChildren()
+  graph('<span style="color:#62e1b4">CPU</span><span style="color:#ffe541">GPU</span>','',[1,6],[green,gold],'%',0,100)
+  graph('RAM','Av '+fmt(l.ram)+' GiB totalt',[2],[blue],'GiB',0,Math.ceil(l.ram))
+  const peak=Math.max(.1,...data.points.flatMap(p=>[p[4]||0,p[5]||0]))
+  graph('Nätverk','↓ Mottaget   ·   ↑ Skickat',[4,5],[green,blue],'Mbit/s',0,Math.ceil(peak*10)/10)
+- const magnitudes=data.points.map(p=>Math.abs(p[7]||0))
+- const limit=Math.max(1,Math.ceil(Math.max(...magnitudes)))
+- graph('Batterieffekt','≈ 8 V · + ur, − in',[7],['#62e1b4'],'W',-limit,limit)
+- graph('Batterinivå','',[8],[blue],'%',0,100)
+- const temps=data.points.map(p=>p[3]).filter(Number.isFinite)
+- graph('Temperatur','Batteri',[3],['#ffb570'],'°C',Math.floor(Math.min(20,...temps)),Math.ceil(Math.max(40,...temps)))
+- const hours=Math.max(1, Math.ceil(Math.max(...data.points.map(p=>p[9]||0))/3600))
+- graph('Drifttid','Sedan Android startade',[9],['#bd9cff'],'h',0,hours)
+- const copies=$('#backups')
+- copies.replaceChildren()
+- for(const [name,t] of Object.entries(l.backups||{})){
+-  const item=document.createElement('div')
+-  item.textContent=name+' · '+(t?clock(t,true):'Kopia saknas')
+-  if(!t||Date.now()/1000-t>36*3600)item.style.color='var(--red)'
+-  copies.append(item)
+- }
+- if(copies.childElementCount)copies.prepend('Verifierade kopior på WD')
++ const limit=Math.max(1,...data.points.map(p=>Math.ceil(Math.abs(p[7]||0))))
++ graph('Batteri · nettoeffekt','+ ur batteriet · − laddning',[8,7],[green,'#ffb570'],'',0,100,limit)
++ const estimate=document.createElement('div')
++ estimate.id='remaining'
++ $('#charts').lastChild.querySelector('.values').after(estimate)
++ showRemaining()
+  $('#stats').innerHTML='<span>Batteri <b>'+fmt(l.temp)+' °C</b></span><span>Ledigt <b>'+fmt(l.free,0)+' GiB</b></span>'
+  document.body.className=''
+  if(Math.abs(Date.now()/1000-l.t)>120)stale()
+ }
+ function stale(){
+- showPower(null)
+  document.body.className='stale'
+  $('#state').className='stale'
+  $('#state').textContent='Ej aktuellt'
+@@ -232,6 +234,7 @@
+   data=result
+   rendered=span
+   draw()
++  await loadDay(result,rendered,controller)
+  }catch(e){if(controller===request){if(span!==rendered)$('#charts').replaceChildren();stale()}}
+  finally{clearTimeout(timer)}
+ }
