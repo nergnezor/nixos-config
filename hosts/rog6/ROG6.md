@@ -75,3 +75,12 @@ slutförda men blockerade eller väntande jobb kontrolleras importhistorik,
 aktuella avsnitt och hårdlänkar på WD via wd-live.so. Endast verifierade
 dubbletter ignoreras i Sonarr. Transmission lämnas orörd. Logg och pid
 finns i arr/sonarr-guard.log och arr/sonarr-guard.pid.
+
+### TorrentLeech i Sonarr och Radarr
+
+Sonarrs TorrentLeech-indexer använder sedan 2026-12-28 kategorierna
+5030, 5040 och 5070 för vanliga serier så att anime också visas.
+Radarr använder 2000, 2010, 2030, 2040, 2045, 2050, 2080 och 5070.
+TorrentLeech placerar även animefilmer i 5070. Vid återställning kontrolleras
+Categories i respektive apps TorrentLeech-indexer. Prowlarr saknar aktiv
+appsynkronisering för dessa tjänster.
