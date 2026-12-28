@@ -49,3 +49,29 @@ nyckelbilderna. Kontrollera även att det går att söka i videon.
 ## Strömhantering vid uppspelning
 
 Se [JellyWake](wake/README.md) för start, kontroll och återställning av det partiella väckningslåset.
+
+## Sonarr och Kodi
+
+Sedan 2026-12-28 föreslår Sonarr `{Series TitleYear} {tvdb-{TvdbId}}`
+för nya seriemappar. Kodi-metadata är aktiverat enbart för `tvshow.nfo`.
+Befintliga mappar behåller sina namn. Jujutsu Kaisen ligger i
+`media/tv/Jujutsu Kaisen (2020)` på WD.
+
+### Dubbla Sonarr-importer
+
+Sedan 2026-12-28 kör `inside` även `arr/sonarr_guard.py`. Vid återställning
+kopieras sonarr_guard.py till ~/rog-services/arr och följande läggs före
+sista `wait` i ~/rog-services/inside om det saknas.
+
+```sh
+if ! running arr/sonarr-guard sonarr_guard.py
+then
+ LD_LIBRARY_PATH="$(cat libs)" python3 arr/sonarr_guard.py </dev/null >>arr/sonarr-guard.log 2>&1 &
+fi
+```
+
+Varannan minut kontrolleras Sonarrs kö. Efter tio minuter med samma
+slutförda men blockerade eller väntande jobb kontrolleras importhistorik,
+aktuella avsnitt och hårdlänkar på WD via wd-live.so. Endast verifierade
+dubbletter ignoreras i Sonarr. Transmission lämnas orörd. Logg och pid
+finns i arr/sonarr-guard.log och arr/sonarr-guard.pid.
