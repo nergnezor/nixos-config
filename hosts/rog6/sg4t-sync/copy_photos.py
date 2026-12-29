@@ -3,9 +3,6 @@ from pathlib import Path
 import os,fcntl,secrets,time,tempfile,sys
 os.umask(0o077)
 os.chdir(Path(__file__).resolve().parent)
-lock=open('copy.lock','a')
-fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-Path('copy.pid').write_text(str(os.getpid()))
 def log(*msg):print(time.strftime('%F %T'),*msg,flush=True)
 def source():
  smb_structs.SUPPORT_SMB2=True
@@ -103,9 +100,13 @@ def run():
   if count<=3 or count%25==0:log('verified',count,total)
  c.close();w.close()
  log('complete',count,total)
-for retry in range(6):
- try:run();break
- except Exception as e:
-  log('error',type(e).__name__,__import__('traceback').extract_tb(e.__traceback__)[-1].lineno)
-  if retry==5:raise
-  time.sleep(20*(retry+1))
+if __name__=='__main__':
+ lock=open('copy.lock','a')
+ fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+ Path('copy.pid').write_text(str(os.getpid()))
+ for retry in range(6):
+  try:run();break
+  except Exception as e:
+   log('error',type(e).__name__,__import__('traceback').extract_tb(e.__traceback__)[-1].lineno)
+   if retry==5:raise
+   time.sleep(20*(retry+1))

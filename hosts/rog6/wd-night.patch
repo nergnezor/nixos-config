@@ -1,0 +1,122 @@
+--- a/rog-immich/inside
++++ b/rog-immich/inside
+@@ -36,11 +36,4 @@
+ unset RCLONE_USER RCLONE_PASS
+-(
+- while sleep 21600; do
+-  /nix/store/dq4mi544md92pk74hiz99incqpsi53vr-python3-3.14.10/bin/python3 wd/refresh.py >wd/refresh.log 2>&1 || true
+-  /nix/store/dq4mi544md92pk74hiz99incqpsi53vr-python3-3.14.10/bin/python3 wd/refresh-jaz.py >wd/refresh-jaz.log 2>&1 || true
+- done
+-) &
+-refreshpid=$!
+ cleanup() {
+- kill "$refreshpid" "$jazpid" "$wdpid" "$tunnel" "$mlpid" "$job" 2>/dev/null || true
++ kill "$jazpid" "$wdpid" "$tunnel" "$mlpid" "$job" 2>/dev/null || true
+  pg_ctl -D db -m fast -w stop
+--- a/rog-services/daily
++++ b/rog-services/daily
+@@ -15,3 +15,4 @@
+   stamp=$(stat -c %Y "$store/$1" 2>/dev/null || echo 0)
+-  test "$(($(date +%s)-stamp))" -ge 86400
++  now=$(date +%s)
++  test "$stamp" -lt "$(((now-7200)/86400*86400+7200))"
+ }
+--- a/rog-boot.sh
++++ b/rog-boot.sh
+@@ -79,3 +79,3 @@
+   stamp=$(stat -c %Y "rog-services/$marker" 2>/dev/null || echo 0)
+-  if test "$((now-stamp))" -ge 86400
++  if test "$stamp" -lt "$(((now-7200)/86400*86400+7200))"
+   then
+--- a/rog-services/wdmedia.py
++++ b/rog-services/wdmedia.py
+@@ -43,19 +43,79 @@
+     print(folder,len(found),'ready',flush=True)
++import sqlite3
++from contextlib import closing
++
++STATE=Path('wd-night.json')
++def boundary(now):
++    return int((now-7200)//86400)*86400+7200
++
++def latest(folder):
++    app={'film':'Radarr','tv':'Sonarr'}[folder]
++    path=Path('arr/migration')/(app+'-data')/(app.lower()+'.db')
++    with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro', uri=True, timeout=1)) as db:
++        return db.execute('SELECT coalesce(max(Id),0) FROM History WHERE EventType=3').fetchone()[0]
++
++def needed(last,now,seq):
++    return last.get('ok',0)<boundary(now) or last.get('seq')!=seq
++
++def save(state):
++    tmp=STATE.with_suffix('.tmp')
++    tmp.write_text(json.dumps(state))
++    tmp.replace(STATE)
++
++def update(state,folder,now):
++    last=state.get(folder,{})
++    seq=latest(folder) if folder in ports else None
++    if not needed(last,now,seq) or now<last.get('retry',0):
++        return False
++    try:
++        if folder in ports:
++            refresh(folder)
++        else:
++            wd=Path('../rog-immich/wd')
++            with (wd/(folder+'.log')).open('wb') as log:
++                sp.run([sys.executable,str(wd/(folder+'.py'))],stdout=log,stderr=log,check=True,timeout=900)
++        state[folder]=dict(ok=int(now),seq=seq)
++    except Exception as exc:
++        print(folder,type(exc).__name__,flush=True)
++        state[folder]=dict(last,retry=int(time.time())+3600)
++    save(state)
++    return True
++
++def record_transmission(state):
++    try:
++        from arr.rogstatus import read_transmission
++        event=read_transmission()
++        if event:
++            state['transmission']=event
++            state['rpc_ok']=int(time.time())
++        state['rpc']=bool(event)
++    except Exception:
++        state['rpc']=False
++    save(state)
++
+ def main():
++    try:state=json.loads(STATE.read_text())
++    except (OSError,ValueError):state={}
+     servers={}
+-    due={}
++    # Keep existing read-only streams alive during a scheduler upgrade.
++    inherited=json.loads(os.environ.pop('WD_EXISTING','{}'))
++    check=0
+     while True:
+         for folder,port in ports.items():
++            if folder in inherited:
++                try:
++                    args=Path('/proc/%d/cmdline'%inherited[folder]).read_bytes().split(b'\0')
++                    if b'serve' in args and ('127.0.0.1:%s'%port).encode() in args:continue
++                except OSError:pass
++                del inherited[folder]
+             if folder not in servers or servers[folder].poll() is not None:
+                 servers[folder]=sp.Popen(command(['serve','http'],folder)+['--addr',f'127.0.0.1:{port}','--baseurl',prefix,'--read-only','--dir-cache-time','2m','--vfs-cache-mode','off','--buffer-size','4M'])
+-                due[folder]=time.time()+3
+-            if time.time()>=due[folder]:
+-                try:
+-                    refresh(folder)
+-                    due[folder]=time.time()+1800
+-                except Exception as e:
+-                    print(folder,type(e).__name__,flush=True)
+-                    due[folder]=time.time()+60
++        if time.monotonic()>=check:
++            changed=False
++            for folder in (*ports,'refresh','refresh-jaz'):
++                try: changed |= update(state,folder,time.time())
++                except Exception as exc:print(folder,type(exc).__name__,flush=True)
++            if changed:record_transmission(state)
++            check=time.monotonic()+30
+         time.sleep(4)
+ if __name__=='__main__':main()
+-

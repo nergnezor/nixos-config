@@ -1,9 +1,156 @@
 --- a/arr/rogstatus.py
 +++ b/arr/rogstatus.py
-@@ -340,6 +340,138 @@
+@@ -119,23 +119,44 @@
+     return None
+ 
+ 
+-def valid_transmission(code,headers):
+-    if code==401:
+-        return 'realm="Transmission"' in headers.get('WWW-Authenticate','')
+-    return code==409 and bool(headers.get('X-Transmission-Session-Id'))
+-
++def night_state():
++    try:
++        return json.loads((ROOT/'wd-night.json').read_text())
++    except (OSError,ValueError):
++        return {}
++
++def recent_transmission():
++    return night_state().get('transmission')
++
++def passive(endpoint):
++    state=night_state()
++    if endpoint=='transmission':
++        # The download clients already observe Transmission during normal use.
++        for app in ('Radarr','Sonarr'):
++            dbpath=HERE/'migration'/(app+'-data')/(app.lower()+'.db')
++            try:
++                with closing(sqlite3.connect(dbpath.as_uri()+'?mode=ro',uri=True,timeout=.5)) as db:
++                    row=db.execute("""SELECT 1 FROM DownloadClientStatus s JOIN DownloadClients d
++                        ON d.Id=s.ProviderId WHERE d.Implementation='Transmission' AND d.Enable=1
++                        AND julianday(s.DisabledTill)>julianday('now')
++                        AND julianday(s.MostRecentFailure)>julianday(?,'unixepoch') LIMIT 1""",
++                        (state.get('rpc_ok',0),)).fetchone()
++                    if row:return None
++            except sqlite3.Error:pass
++    else:
++        if any(state.get(k,{}).get('retry') for k in ('film','tv')):return None
++        try:
++            obs=json.loads((PHOTO_DIR/'wd-status.json').read_text())
++            if not obs['ok'] and obs['t']>max(state.get(k,{}).get('ok',0) for k in ('film','tv')):
++                return None
++        except (OSError,ValueError,KeyError):pass
++    return 'passive'
+ 
+ def probe(endpoint):
+     start = time.monotonic()
+     try:
+-        if endpoint=='transmission':
+-            try:
+-                with urllib.request.urlopen('http://192.168.1.16/transmission/rpc',timeout=8):
+-                    return None
+-            except urllib.error.HTTPError as error:
+-                with error:
+-                    if not valid_transmission(error.code,error.headers):
+-                        return None
++        if endpoint in ('transmission',('192.168.1.16',445)):
++            return passive(endpoint)
+         elif isinstance(endpoint,str):
+             with urllib.request.urlopen('http://127.0.0.1:' + endpoint, timeout=4) as response:
+                 if response.status != 200:
+@@ -251,6 +272,77 @@
+             time.sleep(max(1, TICK-(time.monotonic()-start)))
+ 
+ 
++PHOTO_DIR = Path.home() / 'sg4t-sync'
++_photo_lock = threading.Lock()
++_photo_cache = {}
++
++
++def photo_running(root, label, script):
++    try:
++        pid = int((root / (label + '.pid')).read_text())
++        cmd = Path(f'/proc/{pid}/cmdline').read_bytes().split(b'\0')
++        return any(arg.split(b'/')[-1] == script.encode() for arg in cmd)
++    except (ValueError, OSError):
++        return False
++
++
++def initial_progress(root):
++    import re
++    source, before, journal = (root / f for f in ('wd.json','sg.json','verified.jsonl'))
++    signature = (root, source.stat().st_mtime_ns, before.stat().st_mtime_ns)
++    if _photo_cache.get('signature') != signature:
++        existing = {k.casefold() for k in json.loads(before.read_text())}
++        pending = {x['Path']: x['Size'] for x in json.loads(source.read_text())
++                   if re.fullmatch(r'(erik|jaz|rio)/(?:[0-9]{4}|Okänt år)/[^./][^/]*',x['Path'])
++                   and not re.search(r'messenger|screen.?shot|skärmavbild|skärmdump|[?*:"<>|\\\x00-\x1f]',x['Path'],re.I)
++                   and x['Path'].casefold() not in existing}
++        _photo_cache.clear()
++        _photo_cache.update(signature=signature, pending=pending, offset=0, seen=set())
++    cache = _photo_cache
++    stat = journal.stat()
++    if stat.st_size < cache['offset'] or cache.get('inode') != stat.st_ino:
++        cache.update(offset=0, seen=set(), inode=stat.st_ino)
++    with journal.open('rb') as f:
++        f.seek(cache['offset'])
++        for line in f:
++            if not line.endswith(b'\n'):
++                break
++            key, size, _ = json.loads(line)
++            if cache['pending'].get(key) == size:
++                cache['seen'].add(key)
++            cache['offset'] += len(line)
++    left = cache['pending'].keys() - cache['seen']
++    return dict(phase='initial', done=len(cache['seen']), total=len(cache['pending']),
++                remainingBytes=sum(cache['pending'][p] for p in left), at=int(stat.st_mtime))
++
++
++def photo_status(root=PHOTO_DIR):
++    try:
++        with _photo_lock:
++            copying = photo_running(root, 'copy', 'copy_photos.py')
++            daily = photo_running(root, 'daily', 'daily_photos.py')
++            progress = root/'progress.json'
++            record = json.loads(progress.read_text()) if progress.exists() else {}
++            state = record.get('state','waiting')
++            if copying or state == 'waiting':
++                info = initial_progress(root)
++                state = 'copying' if copying else 'waiting'
++            else:
++                info = dict(phase='daily', at=int(record['t']),
++                            done=int(record.get('checked',0)), total=int(record.get('total',0)),
++                            errors=int(record.get('errors',0)), added=int(record.get('added',0)),
++                            versioned=int(record.get('versioned',0)))
++            if (root/'pause').exists():
++                state = 'paused'
++            elif not copying and not daily:
++                state = 'stopped'
++            elif state in ('copying','checking','inventory') and time.time()-info['at'] > 1800:
++                state = 'delayed'
++            return dict(info,state=state)
++    except (OSError,ValueError,KeyError,TypeError):
++        return dict(state='unknown')
++
++
+ def history(window):
+     start = int(time.time()) - window
+     interval = max(TICK, window // 400)
+@@ -268,7 +360,7 @@
+             points.append(point)
+     if rows:
+         rows[-1]['services'] = {k:v for k,v in rows[-1].get('services', {}).items() if k in CHECKS}
+-    return dict(wd=dict(attempts=wd[0] or 0, latest=wd[1], missed=smb.count(None), peak=max((x for x in smb if x is not None), default=None)), last=rows[-1] if rows else None, points=points, step=interval, battery=battery())
++    return dict(photoSync=photo_status(), wd=dict(attempts=wd[0] or 0, latest=wd[1], missed=smb.count(None), peak=max((x for x in smb if isinstance(x,(float,int))), default=None)), last=rows[-1] if rows else None, points=points, step=interval, battery=battery())
+ 
+ 
+ def encoding(sessions):
+@@ -338,6 +430,138 @@
+                 except (KeyError, ValueError, TypeError, AttributeError):
+                     continue
      return result
- 
- 
++
++
 +# Only publish action, time and optional media title and cover to the authenticated owner.
 +from datetime import datetime
 +import base64
@@ -87,7 +234,7 @@
 +    return event('Kopia klar',stamp,label)
 +
 +
-+def recent_transmission():
++def read_transmission():
 +    path = HERE/'migration/Radarr-data/radarr.db'
 +    with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=1)) as db:
 +        cfg = json.loads(db.execute("SELECT Settings FROM DownloadClients WHERE Implementation='Transmission' AND Enable=1 LIMIT 1").fetchone()[0])
@@ -134,12 +281,10 @@
 +                    items[name]=None
 +        _recent_cache.update(items=items,until=time.monotonic()+60)
 +        return items
-+
-+
+ 
+ 
  class Handler(BaseHTTPRequestHandler):
-     def do_GET(self):
-         if self.headers.get('Tailscale-User-Login') != self.server.owner:
-@@ -361,6 +493,9 @@
+@@ -361,6 +585,9 @@
              except OSError:
                  return self.send_error(503)
              mime = 'application/json'

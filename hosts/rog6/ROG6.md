@@ -124,3 +124,43 @@ HMAC-kontroll gäller för alla anrop. Kod 0–3 ger tidigare rapporter och
 4–10 ger status.html, senaste händelser, aktivitet och fyra tidsintervall.
 Källorna under hosts/rog6/home innehåller även en förberedd StatusView
 för se.nerg.roghem. Android-vyn är ännu inte installerad på ROG 6.
+
+### Fotokopia till SG4T
+
+Sedan 2026-12-29 startar inside även ~/sg4t-sync/daily_photos.py.
+SG4T är ansluten till routern. SMB1 används bara för den disken.
+Första överföringen och den dagliga kontrollen delar copy.lock.
+Kontrollera progress.json, last-complete, copy.log och daily.log.
+Ändrade filer sparas separat under Foton/.versions. Se sg4t-sync/README.md
+för verifiering och återställning. Originalen på WD är fortsatt primära.
+
+Mediers status visar Foton → SG4T ovanför diagrammen. Fältet photoSync
+i /data hämtas ur lokala synkfiler utan att kontakta diskarna. Vid första
+kopieringen visas verifierade filer och återstående byte. Sidan uppdateras
+var 30:e sekund. Vid återställning används status-recent.patch och
+status-compact.patch.
+
+### WD och nattjobb från 2026-12-29
+
+Dygnsgränsen är 02.00 UTC. rog-boot.sh och rog-services/daily kör förfallna
+kopior vid nästa Android-jobb. sg4t-sync/daily_photos.py använder samma
+gräns, copy.lock och 30 minuters väntan efter fel. Aktuell WD-observation
+finns i sg4t-sync/wd-status.json. Första genomgången kan ta flera timmar.
+Jobb som missat sin tid får köra ikapp efter start.
+
+rog-services/wdmedia.py kontrollerar lokala import-ID i Sonarr och Radarr
+ungefär var 30:e sekund. History.EventType 3 utlöser en uppdatering av
+respektive bibliotek. En gång per dygn uppdateras båda samt Immichs
+två WD-index. Den gamla sextimmarsloopen i rog-immich/inside är borttagen.
+wd-night.json sparar lyckade körningar, återförsök och senaste händelsen
+i Transmission vid biblioteksuppdatering. Status läser lokala observationer
+i stället för att ansluta till WD. Passiv betyder att inget nytt tillgänglighetsprov
+görs. Det går inte att avgöra om diskarna roterar. Transmission, apparna
+och andra klienter kan fortfarande använda WD när som helst.
+
+Starta om WD… öppnar en dialog med en länk till WD:s lokala adminpanel
+på 192.168.1.16. Själva omstarten görs i panelen. Kontrollera uppspelningar,
+importer, säkerhetskopior och fotosynk först. Ingen admininloggning sparas.
+Vid återställning från tidigare version används wd-night.patch från hemkatalogen
+med patch -p1, uppdaterad sg4t-sync/daily_photos.py och de uppdaterade
+status-recent.patch och status-compact.patch på samma bas som tidigare.
