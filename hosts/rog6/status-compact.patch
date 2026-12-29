@@ -1,15 +1,49 @@
 --- a/arr/status.html
 +++ b/arr/status.html
-@@ -12,7 +12,7 @@
+@@ -8,17 +8,35 @@
+ :root{color-scheme:dark;--dim:#a4b5cb;--green:#62e1b4;--red:#ff917d;--line:#253146}
+ body{margin:0;background:#000;color:#eff4fc;font:14px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+ main{width:min(100%,720px);margin:auto;padding:14px 8px;display:grid;grid-template-columns:27% 13% 60%;align-items:start}
+-header,.service,.title,.values,#stats{display:flex;align-items:center;justify-content:space-between;gap:5px}
++.service,.title,.values,#stats{display:flex;align-items:center;justify-content:space-between;gap:5px}
  h1,h2,p{margin:0}h1{font-size:20px;letter-spacing:-.7px}h2{font-size:13px}
  small,p,.legend,#stamp{font-size:11px;color:var(--dim)}
- aside{text-align:center;overflow-wrap:anywhere}
+-aside{text-align:center;overflow-wrap:anywhere}
 -article,#playing,#encoding>div,header,.service,nav,details{background:#060c12;border:1px solid #394957;border-radius:22px;padding:12px;min-width:0}
-+article,#playing,#encoding>div,header,.service,nav{background:#060c12;border:1px solid #394957;border-radius:22px;padding:12px;min-width:0}
- header,.service{flex-direction:column;padding:11px 1px;margin-bottom:9px}
- header{border-radius:34px}
+-header,.service{flex-direction:column;padding:11px 1px;margin-bottom:9px}
+-header{border-radius:34px}
++aside{align-self:stretch;display:flex;flex-direction:column;text-align:center;overflow-wrap:anywhere}
++article,#playing,#encoding>div,.service,nav{background:#060c12;border:1px solid #394957;border-radius:22px;padding:12px;min-width:0}
++.service{flex-direction:column;padding:11px 1px;margin-bottom:9px}
++#state:not(.warn):not(.stale),#state:not(.stale)+#stamp{display:none}
  #state{color:var(--green);font-size:11px;font-weight:600}
-@@ -29,19 +29,13 @@
+ #state.warn,#state.stale,.service b.down{color:var(--red)}
+-#list{margin-top:11px}
+-.service{font-size:12px;min-height:64px;justify-content:center;gap:6px}
++#list{margin-top:9px;display:flex;flex-direction:column;flex:1;gap:8px}
++#list .service{margin-bottom:0;flex:1 0 auto;min-height:0;padding:5px 3px;gap:2px}
++#list .service:has(.cover){flex-grow:3}
++.recent .cover{display:block;width:100%;margin:1px auto 3px;object-fit:contain;height:clamp(54px,19vw,108px);border-radius:8px}
++.recent .cover.wide{height:auto;aspect-ratio:16/9;object-fit:cover}
++.recent summary:focus-visible{outline:2px solid #78b7ff;border-radius:8px}
++.service{font-size:12px;min-height:64px;justify-content:center;gap:3px;padding:8px 2px}
++.recent{width:100%;font-size:11px;color:#d4dfeb;line-height:1.35}
++.recent summary{cursor:pointer;list-style:none;padding:2px 0}
++.recent summary::-webkit-details-marker{display:none}
++#list .service{position:relative;border-radius:14px;padding-top:6px}
++#list .service+.service::before{content:"";position:absolute;bottom:100%;height:9px;width:2px;background:#436486;left:calc(50% - 1px)}
++#list .service+.service.day-break::before{left:0;right:0;bottom:calc(100% + 4px);width:auto;height:0;background:none;border-top:1px dashed #91a7c2}
++#list time{font-weight:600;color:#a6cfff;font-size:11px}
++#list .service:first-child.dated{border-color:#508e81}
++#list .service:first-child time{color:var(--green)}
++.recent summary::after{content:" ▾";color:#78b7ff}
++.recent[open] summary::after{content:" ▴"}
++.recent span{display:block;padding:4px;overflow-wrap:anywhere}
++.stale .recent{opacity:.55}
+ .service b{font-weight:500;font-size:12px;color:var(--green)}
+ .stale .service b,.stale #charts,.stale #stats{opacity:.55}
+ nav{display:flex;padding:3px;margin-bottom:9px;gap:1px}
+@@ -29,19 +47,13 @@
  .values{font-size:18px;letter-spacing:-.4px;margin:5px 0}
  .values small{color:inherit;font-weight:500;font-size:10px}
  .legend{margin-top:3px}
@@ -31,7 +65,17 @@
  #encoding>div,#playing{margin-bottom:9px;color:#c9b2ff;font-size:12px;overflow-wrap:anywhere}
  #encoding b{display:flex;justify-content:space-between;gap:4px;color:#ff74bf;margin-bottom:4px}
  progress{display:block;accent-color:#bd9cff;height:5px;width:100%;margin-top:7px}
-@@ -61,20 +55,13 @@
+@@ -53,28 +65,21 @@
+ </style>
+ <main>
+ <aside>
+-<header><h1>ROG 6</h1><span id="state">Hämtar…</span><span id="stamp" role="status"></span></header>
+-<h2>Tjänster</h2><div id="list"></div>
++<h2>Tidslinje</h2><div id="list" aria-label="Senast per tjänst"></div>
++<span id="state" role="status"></span><span id="stamp"></span>
+ </aside>
+ <div><canvas id="tube" aria-hidden="true"></canvas></div>
+ <section>
  <nav aria-label="Tidsintervall"></nav>
  <div id="playing" hidden></div>
  <div id="encoding"></div>
@@ -53,31 +97,28 @@
  const fmt=(n,d=1)=>n==null?'–':n.toLocaleString('sv-SE',{maximumFractionDigits:d})
  const clock=(t,date=false)=>new Date(t*1000).toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit',...(date?{day:'numeric',month:'short'}:{})})
  const green='#62e1b4',blue='#78b7ff',gold='#ffe541'
-@@ -91,25 +78,28 @@
+@@ -91,25 +96,26 @@
   }
   $('nav').append(b)
  }
 -function graph(title,caption,ids,colors,unit,min,max){
-+function graph(title,caption,ids,colors,unit,min,max,watts=0){
++function graph(title,caption,ids,colors,unit,min,max,points=data.points){
   const end=data.last.t, start=end-span
 - const points=ids[0]===9?data.points.map(p=>[...p.slice(0,9),p[9]==null?null:p[9]/3600]):data.points
-+ const points=data.points
   const article=document.createElement('article')
   $('#charts').append(article)
 - const digits=['Mbit/s','W'].includes(unit)?2:1
 - const val=p=>ids.map((k,i)=>'<span style="color:'+colors[i]+'">'+(unit==='Mbit/s'?i?'↑ ':'↓ ':'')+fmt(p[k],digits)+(unit==='%'?' %':'')+'</span>').join(' ')
 + const digits=unit==='Mbit/s'?2:1
-+ const val=p=>watts
-+  ? '<span style="color:'+colors[0]+'">'+fmt(p[8],0)+' %</span> <span style="color:'+colors[1]+'">'+(p[7]>0?'+':'')+fmt(p[7],2)+' W</span>'
++ const val=p=>unit==='W'
++  ? '<span style="color:'+colors[0]+'">'+(p[1]!=null&&p[2]?'≈ ':'')+fmt(p[1],1)+' W</span>'
 +  : ids.map((k,i)=>'<span style="color:'+colors[i]+'">'+(unit==='Mbit/s'?i?'↑ ':'↓ ':'')+fmt(p[k],digits)+(unit==='%'?' %':'')+'</span>').join(' ')
   const value=val(points.at(-1)||[])
 - article.innerHTML='<div class="title">'+title+'</div><div class="values">'+value+(unit==='%'?'':'<small>'+unit+'</small>')+'</div><div class="legend">'+caption+'</div><div class="plot"></div>'
-+ article.innerHTML='<div class="title">'+title+'</div><div class="values">'+value+(unit==='%'||watts?'':'<small>'+unit+'</small>')+'</div><div class="legend">'+caption+'</div><div class="plot"></div>'
++ article.innerHTML='<div class="title">'+title+'</div><div class="values">'+value+(unit==='%'||unit==='W'?'':'<small>'+unit+'</small>')+'</div><div class="legend">'+caption+'</div><div class="plot"></div>'
   const plot=article.lastChild
-- const width=plot.clientWidth, w=width-25, h=53
-- const x=t=>25+w*(t-start)/span, y=n=>h-h*(n-min)/(max-min)
-+ const width=plot.clientWidth, w=width-25-(watts?32:0), h=53
-+ const x=t=>25+w*(t-start)/span, y=(n,i)=>watts&&i===1?h*(1-n/watts)/2:h-h*(n-min)/(max-min)
+  const width=plot.clientWidth, w=width-25, h=53
+  const x=t=>25+w*(t-start)/span, y=n=>h-h*(n-min)/(max-min)
   let svg='<svg aria-hidden="true" viewBox="0 -6 '+width+' 82" fill="none" stroke-linecap="round">'
 - const label=(x,y,t,a='end')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+a+'" fill="#91a5bd" font-size="10">'+t+'</text>'
 + const label=(x,y,t,a='end',color='#91a5bd')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+a+'" fill="'+color+'" font-size="10">'+t+'</text>'
@@ -86,20 +127,13 @@
 -  svg+='<path stroke="#27364b" d="M25 '+yy+'H'+width+'"/>'+label(20,yy+3,fmt(max-i*(max-min)/2,max<=1?2:0))
 - }
 - const stamp=t=>span>86400?new Date(t*1000).toLocaleDateString('sv-SE',{month:'short',day:'numeric'}):clock(t)
-+  svg+='<path stroke="#27364b" d="M25 '+yy+'H'+(25+w)+'"/>'+label(20,yy+3,fmt(max-i*(max-min)/2,max<=1?2:0),'end',watts?colors[0]:undefined)
-+  if(watts)svg+=label(width,yy+3,(i===0?'+':'')+fmt((1-i)*watts,0),'end',colors[1])
++  svg+='<path stroke="#27364b" d="M25 '+yy+'H'+(25+w)+'"/>'+label(20,yy+3,fmt(max-i*(max-min)/2,unit==='W'?1:max<=1?2:0))
 + }
 + const stamp=t=>clock(t)
   svg+=label(25,70,stamp(start),'start')+label(width,70,stamp(end))
   let has=false
   ids.forEach((k,i)=>{
-@@ -119,12 +109,12 @@
-    if(!line.length)return
- 
-    has=true
--   const d='M'+line.map(p=>x(p[0])+','+y(p[k])).join(' L')+(line.length===1?'h-1':'')
-+   const d='M'+line.map(p=>x(p[0])+','+y(p[k],i)).join(' L')+(line.length===1?'h-1':'')
-    svg+='<path d="'+d+'" stroke="'+c+'" stroke-width="1.7"/>'
+@@ -124,7 +130,7 @@
     line=[]
    }
    for(const p of points){
@@ -108,12 +142,12 @@
     if(p[k]!=null && p[0]>=start)line.push(p)
    }
    flush()
-@@ -136,33 +126,60 @@
+@@ -136,33 +142,148 @@
    const t=start+span*(e.clientX-plot.getBoundingClientRect().left-25)/w
    const p=points.reduce((a,b)=>Math.abs(a[0]-t)<Math.abs(b[0]-t)?a:b)
    const tip=plot.lastChild
 -  tip.innerHTML=clock(p[0],span>=86400)+' · '+val(p)+(unit==='%'?'':' '+unit)
-+  tip.innerHTML=clock(p[0],span>=86400)+' · '+val(p)+(unit==='%'||watts?'':' '+unit)
++  tip.innerHTML=clock(p[0],span>=86400)+' · '+val(p)+(unit==='%'||unit==='W'?'':' '+unit)
    tip.style.display='block'
    tip.style.left=Math.max(0,Math.min(width-tip.offsetWidth,x(p[0])-tip.offsetWidth/2))+'px'
    setTimeout(()=>tip.style.display='none',3400)
@@ -127,6 +161,7 @@
 - const detail=document.createElement('small')
 - detail.textContent=fmt(ma,0)+' mA · '+b.percent+' % batteri'
 - panel.replaceChildren(direction+' ≈ '+fmt(ma*.008,2)+' W',detail)
+-}
 +// Use elapsed time, including Android suspend, rather than counting samples.
 +function remaining(points,now,percent){
 + if(!Number.isFinite(percent))return null
@@ -146,18 +181,45 @@
 + return Math.round(percent*hours/drop)
 +}
 +let day=null
++// Median positive battery watts on this ROG 6, calibrated 2026-12-27.
++// CPU bins, then combined network traffic below/above 1 Mbit/s.
++// No prediction for groups with fewer than 12 discharge samples.
++function deviceWatts({system,rx,tx}){
++ if(![system,rx,tx].every(Number.isFinite)||system<0||system>100||rx<0||tx<0)return null
++ const watts=[[.33,.22],[.34,.66],[.63,.93],[1.27,1.14],[null,null],[null,6.23]]
++ const bin=[10,20,30,40,70].filter(bound=>system>=bound).length
++ return watts[bin][rx+tx>=1?1:0]
++}
++// ROG 6, Dec 25–27: 79% to 24% over 173200 seconds, including suspend.
++function typicalHours(percent){
++ if(!Number.isFinite(percent)||percent<0||percent>100)return null
++ return Math.round(percent*173200/(3600*55))
++}
++function timeLabel(hours){
++ if(hours==null)return '–'
++ if(hours<1)return '< 1 tim'
++ if(hours<48)return '≈ '+hours+' tim'
++ const rest=hours%24
++ return '≈ '+Math.floor(hours/24)+' dagar'+(rest?' '+rest+' tim':'')
++}
 +function showRemaining(){
 + const el=$('#remaining')
 + if(!el||!data)return
 + const b=data.battery
-+ let text='Återstående tid –'
-+ if(b?.status===2||b?.ua>0)text='Laddar'
-+ else if(b?.status===5)text='Fulladdat'
-+ else if(day&&b?.status===3&&Date.now()-day.saved<900000){
-+  const hours=remaining(day.points,data.last.t,b.percent)
-+  if(hours!=null)text=hours<1?'Mindre än 1 tim kvar':'Cirka '+hours+' tim kvar'
-+ }
-+ el.textContent=text
++ el.replaceChildren()
++ el.removeAttribute('title')
++ if(!b){el.textContent='Återstående tid –';return}
++ const typical=timeLabel(typicalHours(b.percent))
++ if(b.status===2||b.status===5||b.ua>0){
++  const state=b.ua>0?'Laddar':b.status===5?'Fulladdat':b.ua===0?'Kabeldrift':'Ansluten'
++  const estimate=document.createElement('div')
++  estimate.textContent='Utan kabel '+typical
++  el.append(state+' · '+fmt(b.percent,0)+' %',estimate)
++  el.title='Batteritid vid typisk användning. Telefoneffekt vid liknande belastning, utan laddning och laddarförluster.'
++ }else if(b.status===3){
++  const hours=day&&Date.now()-day.saved<900000?remaining(day.points,data.last.t,b.percent):null
++  el.textContent=fmt(b.percent,0)+' % · '+(hours==null?'Vid normal drift '+typical:timeLabel(hours)+' kvar')
++ }else el.textContent='Återstående tid –'
 +}
 +async function loadDay(result,windowSize,controller){
 + if(windowSize!==86400&&day&&Date.now()-day.saved<600000)return
@@ -172,7 +234,68 @@
 +  day={points:history.points,saved:Date.now()}
 +  showRemaining()
 + }catch{ /* Keep the main charts usable if history is unavailable. */ }
- }
++}
++let recentItems={}
++const expanded=new Set()
++function renderRecent(){
++ const list=$('#list')
++ const stamp=row=>Number(recentItems[row.dataset.service]?.t)||0
++ const rows=Array.from(list.children).sort((a,b)=>stamp(b)-stamp(a))
++ rows.forEach((row,i)=>{if(list.children[i]!==row)list.insertBefore(row,list.children[i])})
++ let previousDay=''
++ for(const row of rows){
++  const localDay=stamp(row)>0?new Date(stamp(row)*1000).toDateString():''
++  row.classList.toggle('day-break',Boolean(previousDay&&localDay&&previousDay!==localDay))
++  previousDay=localDay
++  row.classList.toggle('dated',stamp(row)>0)
++  const name=row.dataset.service, item=recentItems[name]
++  row.querySelector('.recent')?.remove()
++  row.querySelector('time')?.remove()
++  if(!item?.t||!item.label)continue
++  const box=document.createElement(item.title?'details':'div')
++  box.className='recent'
++  const line=document.createElement(item.title?'summary':'div')
++  if(item.image&&item.title){
++   const img=document.createElement('img')
++   img.className='cover'+(name==='Jellyfin'?' wide':'')
++   img.alt=item.label+' · '+item.title
++   img.onerror=()=>img.replaceWith(document.createTextNode(item.label))
++   img.src='data:image/jpeg;base64,'+item.image
++   line.append(img)
++  }else line.textContent=item.label
++  const time=document.createElement('time')
++  const date=new Date(item.t*1000)
++  time.dateTime=date.toISOString()
++  const day=date.toDateString()===new Date().toDateString()?'':date.getDate()+'/'+(date.getMonth()+1)+' '
++  time.textContent=day+clock(item.t)
++  row.prepend(time)
++  box.append(line)
++  if(item.title){
++   const title=document.createElement('span')
++   title.textContent=item.image?item.label+' · '+item.title:item.title
++   box.append(title)
++   box.open=expanded.has(name)
++   box.ontoggle=()=>{
++    if(!box.isConnected)return
++    if(box.open)expanded.add(name)
++    else expanded.delete(name)
++   }
++  }
++  row.append(box)
++ }
++}
++async function loadRecent(){
++ if(document.hidden)return
++ try{
++  const res=await fetch('/recent',{cache:'no-store',signal:AbortSignal.timeout(9000)})
++  if(!res.ok)throw Error()
++  recentItems=(await res.json())||{}
++ }catch{return}
++ renderRecent()
++}
++document.addEventListener('visibilitychange',loadRecent)
++setInterval(loadRecent,60000)
++loadRecent()
  function draw(){
 - showPower(data.battery)
 - const wd=data.wd, panel=$('#wdMonitor')
@@ -189,7 +312,7 @@
   const primary=['Jellyfin','Immich','Radarr','Sonarr','Transmission','WD · SMB']
   const bad=primary.filter(key=>l.services[key]==null).length
   failed=bad>0
-@@ -171,11 +188,8 @@
+@@ -171,48 +292,36 @@
   state.textContent=(bad?bad+' utan svar':'6 av 6 aktiva')
   $('#stamp').textContent=clock(l.t)
   $('#list').replaceChildren()
@@ -202,14 +325,17 @@
 +  const v=l.services[name]
    const row=document.createElement('div')
    row.className='service'
++  row.dataset.service=name
    row.textContent=name
-@@ -183,36 +197,24 @@
+   const b=document.createElement('b')
    b.className=v==null?'down':''
    b.textContent=v==null?'Inget svar':v==='process'?'Körs':v>=1000?fmt(v/1000)+' s':(v||'<1')+' ms'
    row.append(b)
 -  $(primary.includes(name)?'#list':'#more').append(row)
+- }
 +  $('#list').append(row)
-  }
++ }
++ renderRecent()
   $('#charts').replaceChildren()
   graph('<span style="color:#62e1b4">CPU</span><span style="color:#ffe541">GPU</span>','',[1,6],[green,gold],'%',0,100)
   graph('RAM','Av '+fmt(l.ram)+' GiB totalt',[2],[blue],'GiB',0,Math.ceil(l.ram))
@@ -232,8 +358,9 @@
 -  copies.append(item)
 - }
 - if(copies.childElementCount)copies.prepend('Verifierade kopior på WD')
-+ const limit=Math.max(1,...data.points.map(p=>Math.ceil(Math.abs(p[7]||0))))
-+ graph('Batteri · nettoeffekt','+ ur batteriet · − laddning',[8,7],[green,'#ffb570'],'',0,100,limit)
++ const power=data.points.map(p=>[p[0],p[7]>0?p[7]:deviceWatts({system:p[1],rx:p[4],tx:p[5]}),!(p[7]>0)])
++ const limit=Math.max(1,...power.map(p=>Math.ceil(p[1]||0)))
++ graph('Telefonens effekt','≈ uppskattat vid kabeldrift',[1],['#ffb570'],'W',0,limit,power)
 + const estimate=document.createElement('div')
 + estimate.id='remaining'
 + $('#charts').lastChild.querySelector('.values').after(estimate)
@@ -247,11 +374,11 @@
   document.body.className='stale'
   $('#state').className='stale'
   $('#state').textContent='Ej aktuellt'
-@@ -232,6 +234,7 @@
+@@ -232,6 +341,7 @@
    data=result
    rendered=span
    draw()
-+  await loadDay(result,rendered,controller)
++  if(result.battery?.status===3)await loadDay(result,rendered,controller)
   }catch(e){if(controller===request){if(span!==rendered)$('#charts').replaceChildren();stale()}}
   finally{clearTimeout(timer)}
  }

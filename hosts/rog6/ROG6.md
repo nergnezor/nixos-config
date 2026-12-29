@@ -22,12 +22,32 @@ Kör `python3 hw/test_routes.py` från hosts/rog6.
 
 ## Mediers status
 
-Medier uppskattar återstående batteritid från nivåfallet under högst
+Vänsterspalten är en tidslinje med senaste händelsen per tjänst, nyast först.
+Den visar senaste uppspelning, nyaste Immich-objekt, senaste
+historikhändelse i Radarr och Sonarr, senaste tillägg eller slutförd
+hämtning bland aktuella Transmission-jobb och senast verifierad WD-kopia.
+Den ägarskyddade /recent hämtar på begäran och sparar resultat i minnet
+i 60 sekunder. Tjänstekorten fyller vänsterspalten. Jellyfin, Radarr och
+Sonarr visar bild när den finns och titel vid tryck. Immich visar bara
+medietyp och tid. För en äldre installation med
+wd-monitor.patch används status-recent.patch för servern och
+status-compact.patch för webbsidan.
+
+Medier visar batterinivån i procent och tider från 48 timmar i dagar och
+timmar. Effektkurvan använder positiv batterinettoeffekt och annars en
+uppskattning baserad på CPU och trafik. deviceWatts i status.html använder fasta medianer från
+batteridrift 2026-12-27 grupperade efter CPU-belastning och nätverkstrafik.
+Minst 12 positiva mätvärden krävs per grupp. Laddning och förluster ingår inte.
+
+Vid kabeldrift och innan det finns tillräckligt med ny urladdningshistorik
+beräknar Medier batteritiden utifrån aktuell nivå och en fast referens
+från 25–27 december 2026 (79 till 24 procent på 173 200 sekunder).
+Under batteridrift använder Medier sedan nivåfallet under högst
 ett dygn sedan senaste upptäckta laddning. Minst fyra timmar och tre
 procentenheters fall krävs. Tidsvalet för diagrammen påverkar inte prognosen.
 
 Sedan 2026-12-27 visar Mediers status fyra tidsintervall och fyra diagram
-för CPU/GPU, RAM, nätverk samt batterinivå och nettoeffekt. WD-diagnostik och kopior finns kvar i
+för CPU/GPU, RAM, nätverk och telefonens effekt. WD-diagnostik och kopior finns kvar i
 status-API:t. Vid återställning av den äldre webbsidan med WD-panelen
 kan status-compact.patch appliceras efter wd-monitor.patch.
 
@@ -53,7 +73,9 @@ Se [JellyWake](wake/README.md) för start, kontroll och återställning av det p
 ## Sonarr och Kodi
 
 Sedan 2026-12-28 föreslår Sonarr `{Series TitleYear} {tvdb-{TvdbId}}`
-för nya seriemappar. Kodi-metadata är aktiverat enbart för `tvshow.nfo`.
+för nya seriemappar. Sonarr skriver `tvshow.nfo` med JSON-avsnittsguide.
+För Jujutsu Kaisen S03E01–12 finns även separata NFO-filer från Sonarrs
+avsnittsdata. Automatisk NFO-export per avsnitt är avstängd.
 Befintliga mappar behåller sina namn. Jujutsu Kaisen ligger i
 `media/tv/Jujutsu Kaisen (2020)` på WD.
 
@@ -84,3 +106,21 @@ Radarr använder 2000, 2010, 2030, 2040, 2045, 2050, 2080 och 5070.
 TorrentLeech placerar även animefilmer i 5070. Vid återställning kontrolleras
 Categories i respektive apps TorrentLeech-indexer. Prowlarr saknar aktiv
 appsynkronisering för dessa tjänster.
+
+### Jellyfins analyscache
+
+Sedan 2026-12-29 är `rog-services/hw/ffprobe` ett Python-skript.
+`hw/ffprobe.real` är den ursprungliga länken till Jellyfins ffprobe.
+För MKV-serier på WD återanvänds JSON-analysen i högst 24 timmar om
+argument, filstorlek och HTTP-ändringstid stämmer. `probe-cache` är privat.
+Tolv externa engelska SRT-filer för Made in Abyss S01 med fullständiga
+inbyggda engelska spår sparades i `rog-services/subtitle-backup-20261229`
+med samma relativa sökvägar som i `data/metadata/library`.
+
+### Lokal statussida för ROG Hem
+
+2026-12-29 utökades arr/home_status.py på 127.0.0.1:18464. Samma
+HMAC-kontroll gäller för alla anrop. Kod 0–3 ger tidigare rapporter och
+4–10 ger status.html, senaste händelser, aktivitet och fyra tidsintervall.
+Källorna under hosts/rog6/home innehåller även en förberedd StatusView
+för se.nerg.roghem. Android-vyn är ännu inte installerad på ROG 6.

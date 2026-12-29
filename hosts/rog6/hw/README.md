@@ -45,6 +45,10 @@ ROG 6. Andra verktygsversioner kan ge andra kontrollsummor.
 
 Vid återställning ska de fyra filerna i kontrollfilen ligga i
 `~/rog-services/hw`. Kontrollera Python-sökvägen och `FF` i `ffmpeg` samt
-att `hw/ffprobe` länkar till samma Jellyfin-paket. Startskriptet kör
+att `hw/ffprobe.real` länkar till ffprobe från samma Jellyfin-paket.
+Kopiera även Python-skriptet `hw/ffprobe` och sätt körbehörighet. Det
+sparar lyckade JSON-analyser av WD-serier i en privat katalog i högst
+ett dygn per träff. Vid återställning utan skriptet ska `hw/ffprobe`
+i stället vara den ursprungliga länken till Jellyfins ffprobe. Startskriptet kör
 `./runner` från `hw` i Android utanför Nix-on-Droid. Behåll Jellyfins
 ordinarie FFmpeg för jobb som behöver mjukvarukodning.

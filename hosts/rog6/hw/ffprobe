@@ -1,0 +1,49 @@
+#!/nix/store/dq4mi544md92pk74hiz99incqpsi53vr-python3-3.14.10/bin/python3
+"""Reuse Jellyfin's WD episode probe only while the HTTP validators match."""
+import hashlib, json, os, subprocess, sys, tempfile, time
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+here = Path(__file__).resolve().parent
+real = str(here / 'ffprobe.real')
+args = sys.argv[1:]
+def fallback():
+    os.execv(real, [real, *args])
+
+if not ('-show_streams' in args and '-show_format' in args and
+        '-i' in args and '-print_format' in args and 'json' in args):
+    fallback()
+try:
+    url = args[args.index('-i')+1]
+    if not url.startswith('http://127.0.0.1:19852/') or not url.lower().endswith('.mkv'):
+        fallback()
+    with urlopen(Request(url, method='HEAD'), timeout=2) as res:
+        stamp = res.headers.get('Last-Modified')
+        size = int(res.headers['Content-Length'])
+        if not stamp or size <= 0:
+            fallback()
+    folder = here.parent / 'probe-cache'
+    folder.mkdir(mode=0o700, exist_ok=True)
+    key = hashlib.sha256(json.dumps([os.path.realpath(real),args,stamp,size]).encode()).hexdigest()
+    dest = folder / key
+    if dest.exists() and time.time()-dest.stat().st_mtime < 86400:
+        sys.stdout.buffer.write(dest.read_bytes())
+        sys.exit(0)
+except Exception:
+    fallback()
+
+proc = subprocess.run([real,*args],stdout=subprocess.PIPE)
+if proc.returncode == 0:
+    try:
+        info = json.loads(proc.stdout)
+        if int(info['format']['size']) == size and any(s['codec_type']=='video' for s in info['streams']):
+            with tempfile.NamedTemporaryFile(dir=folder,delete=False) as tmp:
+                tmp.write(proc.stdout)
+            os.replace(tmp.name,dest)
+            for path in folder.iterdir():
+                if time.time()-path.stat().st_mtime>86400:
+                    path.unlink()
+    except Exception:
+        pass
+sys.stdout.buffer.write(proc.stdout)
+sys.exit(proc.returncode)

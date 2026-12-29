@@ -1,0 +1,151 @@
+--- a/arr/rogstatus.py
++++ b/arr/rogstatus.py
+@@ -340,6 +340,138 @@
+     return result
+ 
+ 
++# Only publish action, time and optional media title and cover to the authenticated owner.
++from datetime import datetime
++import base64
++import http.client
++import subprocess
++import xml.etree.ElementTree as ET
++
++
++def event(label, stamp, title=''):
++    if isinstance(stamp, str):
++        stamp = datetime.fromisoformat(stamp.replace('Z', '+00:00')).timestamp()
++    return dict(label=label, t=int(stamp), title=(title or '')[:120])
++
++
++def recent_jellyfin():
++    from home_status import jellyfin, artwork
++    actions = {'VideoPlayback':'Spelstart', 'VideoPlaybackStopped':'Spelstopp',
++               'AudioPlayback':'Spelstart', 'AudioPlaybackStopped':'Spelstopp'}
++    with jellyfin('System/ActivityLog/Entries?limit=100', 3) as response:
++        items = json.load(response)['Items']
++    for row in items:
++        if row['Type'] not in actions:
++            continue
++        result = event(actions[row['Type']], row['Date'])
++        item_id = (row.get('ItemId') or '').replace('-', '')
++        if len(item_id)==32 and all(c in '0123456789abcdefABCDEF' for c in item_id):
++            try:
++                with jellyfin('Items?Ids='+item_id+'&Limit=1', 2) as response:
++                    item = json.load(response)['Items'][0]
++                result['title'] = ' · '.join(filter(None,[item.get('SeriesName'),item.get('Name')]))[:120]
++                result['image'] = artwork(item_id,'Primary')
++            except (OSError,ValueError,KeyError,IndexError):
++                pass
++        if not result['title']:
++            result['label'] = 'Spelstopp' if row['Type'].endswith('Stopped') else 'Spelstart'
++        return result
++
++
++def recent_arr(name):
++    key = ET.parse(HERE/'migration'/(name+'-data')/'config.xml').findtext('ApiKey')
++    film = name=='Radarr'
++    opts = 'includeMovie=true' if film else 'includeSeries=true&includeEpisode=true'
++    port = 17878 if film else 18989
++    url = f'http://127.0.0.1:{port}/api/v3/history?pageSize=1&sortKey=date&sortDirection=descending&'+opts
++    with urllib.request.urlopen(urllib.request.Request(url,headers={'X-Api-Key':key}),timeout=3) as response:
++        row = json.load(response)['records'][0]
++    label = {'downloadFolderImported':'Importerat','grabbed':'Hämtning vald',
++             'downloadFailed':'Hämtfel','episodeFileDeleted':'Avsnitt raderat',
++             'movieFileDeleted':'Film raderad','movieFileRenamed':'Bytt namn',
++             'episodeFileRenamed':'Bytt namn','downloadIgnored':'Ignorerat'}.get(row['eventType'],'Händelse')
++    title = (row.get('movie' if film else 'series') or {}).get('title','')
++    ep = row.get('episode') or {}
++    if 'seasonNumber' in ep and 'episodeNumber' in ep:
++        title += ' S%02dE%02d' % (ep['seasonNumber'],ep['episodeNumber'])
++    result = event(label,row['date'],title)
++    media = row.get('movie' if film else 'series') or {}
++    if isinstance(media.get('id'),int):
++        cover=HERE/'migration'/(name+'-data')/'MediaCover'/str(media['id'])/'poster-250.jpg'
++        try:
++            with cover.open('rb') as f:
++                image=f.read(98305)
++            if len(image)<=98304 and image.startswith(b'\xff\xd8'):
++                result['image']=base64.b64encode(image).decode()
++        except OSError:
++            pass
++    return result
++
++
++def recent_immich():
++    psql = next(Path('/nix/store').glob('*-postgresql-16.*/bin/psql'))
++    query = 'SELECT extract(epoch from "createdAt")::bigint,type FROM asset WHERE "deletedAt" IS NULL ORDER BY "createdAt" DESC LIMIT 1'
++    row = subprocess.check_output([str(psql),'-XAtw','-h',str(IMM),'-U','dbtest','-d','immich','-c',query],
++                                  timeout=4,stderr=subprocess.DEVNULL,text=True)
++    t,kind = row.strip().split('|')
++    return event('Ny video' if kind=='VIDEO' else 'Ny bild',int(t))
++
++
++def recent_wd():
++    rows = [(backup_time(f),label) for f,label in (('verified','Immich'),('config-verified','Inställningar'))]
++    stamp,label = max((t,l) for t,l in rows if t)
++    return event('Kopia klar',stamp,label)
++
++
++def recent_transmission():
++    path = HERE/'migration/Radarr-data/radarr.db'
++    with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=1)) as db:
++        cfg = json.loads(db.execute("SELECT Settings FROM DownloadClients WHERE Implementation='Transmission' AND Enable=1 LIMIT 1").fetchone()[0])
++    if (cfg['host'],cfg['port'],cfg['useSsl']) != ('192.168.1.16',80,False):
++        return
++    headers = {'Content-Type':'application/json'}
++    if cfg.get('username'):
++        auth = (cfg['username']+':'+cfg['password']).encode()
++        headers['Authorization']='Basic '+base64.b64encode(auth).decode()
++    body=json.dumps({'method':'torrent-get','arguments':{'fields':['addedDate','doneDate']}})
++    for attempt in range(2):
++        with closing(http.client.HTTPConnection(cfg['host'],80,timeout=3)) as conn:
++            conn.request('POST','/transmission/rpc',body,headers)
++            with conn.getresponse() as resp:
++                if resp.status==409 and not attempt:
++                    headers['X-Transmission-Session-Id']=resp.getheader('X-Transmission-Session-Id')
++                    continue
++                if resp.status!=200:
++                    return
++                torrents=json.load(resp)['arguments']['torrents']
++        t,label=max((x[k],label) for x in torrents for k,label in
++                    [('addedDate','Tillagd'),('doneDate','Hämtat klart')] if x.get(k,0)>0)
++        return event(label,t)
++
++
++_recent_lock = threading.Lock()
++_recent_cache = {}
++
++
++def recent():
++    with _recent_lock:
++        if time.monotonic() < _recent_cache.get('until',0):
++            return _recent_cache['items']
++        sources={'Jellyfin':recent_jellyfin,'Immich':recent_immich,
++                 'Radarr':lambda:recent_arr('Radarr'),'Sonarr':lambda:recent_arr('Sonarr'),
++                 'Transmission':recent_transmission,'WD · SMB':recent_wd}
++        items={}
++        with ThreadPoolExecutor(max_workers=6) as pool:
++            jobs={name:pool.submit(fn) for name,fn in sources.items()}
++            for name,job in jobs.items():
++                try:
++                    items[name]=job.result()
++                except Exception:
++                    items[name]=None
++        _recent_cache.update(items=items,until=time.monotonic()+60)
++        return items
++
++
+ class Handler(BaseHTTPRequestHandler):
+     def do_GET(self):
+         if self.headers.get('Tailscale-User-Login') != self.server.owner:
+@@ -361,6 +493,9 @@
+             except OSError:
+                 return self.send_error(503)
+             mime = 'application/json'
++        elif self.path == '/recent':
++            body = json.dumps(recent()).encode()
++            mime = 'application/json'
+         elif self.path == '/ping':
+             body = b'OK'
+             mime = 'text/plain'
