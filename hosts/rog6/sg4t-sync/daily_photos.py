@@ -24,12 +24,8 @@ def selected(path):
                 and not re.search(r'messenger|screen.?shot|skärmavbild|skärmdump|[?*:"<>|\\\x00-\x1f]', path, re.I))
 
 def source_list():
-    raw = subprocess.check_output([
-        str(Path.home()/'rog-immich/rclone/bin/rclone'), 'lsjson',
-        ':smb,host=192.168.1.16,user=guest:media/Foton', '--config', '/dev/null',
-        '-R', '--files-only', '--no-mimetype', '--checkers', '2'
-    ], stderr=subprocess.DEVNULL, timeout=600)
-    rows = [r for r in json.loads(raw) if selected(r['Path'])]
+    from wdnfs import listing
+    rows = [r for r in listing('Foton') if selected(r['Path'])]
     if not rows or len(set(r['Path'].casefold() for r in rows)) != len(rows):
         raise ValueError('Empty or ambiguous WD listing')
     return rows

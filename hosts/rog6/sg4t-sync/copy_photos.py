@@ -4,11 +4,10 @@ import os,fcntl,secrets,time,tempfile,sys
 os.umask(0o077)
 os.chdir(Path(__file__).resolve().parent)
 def log(*msg):print(time.strftime('%F %T'),*msg,flush=True)
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'rog-services'))
 def source():
- smb_structs.SUPPORT_SMB2=True
- w=SMBConnection('guest','','ROG6','WD',is_direct_tcp=True)
- assert w.connect('192.168.1.16',445,timeout=12) and w.isUsingSMB2
- return w
+ from wdnfs import Client
+ return Client()
 def target():
  c=connect()
  assert marker(c)==Path('disk.sha').read_text()

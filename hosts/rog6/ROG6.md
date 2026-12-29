@@ -164,3 +164,29 @@ importer, säkerhetskopior och fotosynk först. Ingen admininloggning sparas.
 Vid återställning från tidigare version används wd-night.patch från hemkatalogen
 med patch -p1, uppdaterad sg4t-sync/daily_photos.py och de uppdaterade
 status-recent.patch och status-compact.patch på samma bas som tidigare.
+
+### NFS för WD-läsningar
+
+Sedan 2026-12-29 läser Jellyfins film- och serielänkar, Immichs två
+WD-bibliotek och fotosynkens källa från 192.168.1.16:/mnt/HD/HD_a2/media
+via libnfs 5. ROG:s Ethernet-adress var 192.168.1.11 vid bytet.
+WD-exporten annonserade * vid installationen. Begränsa helst läsning
+till ROG:s reserverade adress i WD-panelen. Ingen systemmontering krävs.
+Kopior till WD, importflöden med skrivningar och SG4T använder fortsatt SMB.
+
+Vid återställning från tidigare version appliceras wd-nfs.patch i hemkatalogen
+med patch -p1 efter wd-night.patch. Kopiera wdnfs.py och test_wdnfs.py till
+~/rog-services och uppdatera sg4t-sync-skripten. Skapa en beständig Nix-länk
+med libnfs 5.0.2 (libnfs.so.14) på aarch64. Kör från ~/rog-services med
+samma nixpkgs som vid installationen.
+
+    nix-build '<nixpkgs>' -A libnfs -o libnfs
+    test -r libnfs/lib/libnfs.so.14
+    WD_TEST_READ=1 python3 -m unittest test_wdnfs
+
+wdmedia.py startar två lokala HTTP-läsare på 19851 och 19852.
+rog-immich/inside startar 19843 och 19844 med separata inloggningar.
+Alla fyra använder wdnfs.py med stöd för HEAD och enskilda byteintervall.
+Ingen skrivfunktion finns i läsaren. Vid NFS-fel kontrolleras WD-exporten
+och loggarna wdmedia.log, wd/rclone.log och wd/rclone-jaz.log.
+Status visar WD · NFS. API-nyckeln WD · SMB är kvar för äldre klienter.

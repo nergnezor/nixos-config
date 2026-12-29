@@ -374,8 +374,9 @@
 +  const v=l.services[name]
    const row=document.createElement('div')
    row.className='service'
+-  row.textContent=name
 +  row.dataset.service=name
-   row.textContent=name
++  row.textContent=name==='WD · SMB'?'WD · NFS':name
    const b=document.createElement('b')
    b.className=v==null?'down':''
 -  b.textContent=v==null?'Inget svar':v==='process'?'Körs':v>=1000?fmt(v/1000)+' s':(v||'<1')+' ms'

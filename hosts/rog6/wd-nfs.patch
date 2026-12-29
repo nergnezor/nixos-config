@@ -1,0 +1,90 @@
+--- a/rog-immich/inside
++++ b/rog-immich/inside
+@@ -30,6 +30,6 @@
+ 
+-bash "$HOME/rog-services/supervise.sh" ./rclone/bin/rclone serve http ':smb,host=192.168.1.16,user=guest:media/Foton/erik' --config /dev/null --addr 127.0.0.1:19843 --read-only --vfs-cache-mode off --buffer-size 1M >wd/rclone.log 2>&1 &
++bash "$HOME/rog-services/supervise.sh" /nix/store/dq4mi544md92pk74hiz99incqpsi53vr-python3-3.14.10/bin/python3 "$HOME/rog-services/wdnfs.py" Foton/erik 19843 >wd/rclone.log 2>&1 &
+ wdpid=$!
+ export RCLONE_USER=local RCLONE_PASS="$(cat wd/jaz.key)"
+-bash "$HOME/rog-services/supervise.sh" ./rclone/bin/rclone serve http ':smb,host=192.168.1.16,user=guest:media/Foton/jaz' --config /dev/null --addr 127.0.0.1:19844 --read-only --vfs-cache-mode off --buffer-size 1M >wd/rclone-jaz.log 2>&1 &
++bash "$HOME/rog-services/supervise.sh" /nix/store/dq4mi544md92pk74hiz99incqpsi53vr-python3-3.14.10/bin/python3 "$HOME/rog-services/wdnfs.py" Foton/jaz 19844 >wd/rclone-jaz.log 2>&1 &
+ jazpid=$!
+--- a/rog-services/wdmedia.py
++++ b/rog-services/wdmedia.py
+@@ -11,7 +11,6 @@
+ assert len(prefix)==48
+-def command(op,folder):
+-    return ['../rog-immich/rclone/bin/rclone',*op,':smb,host=192.168.1.16,user=guest:media/'+folder,'--config','/dev/null','--contimeout','8s','--timeout','45s','--retries','2']
++import wdnfs
+ def items(folder):
+-    raw=sp.check_output(command(['lsjson'],folder)+['-R','--files-only','--no-modtime','--no-mimetype'],timeout=180)
+-    files={Path(x['Path']):x['Size'] for x in json.loads(raw)}
++    raw=wdnfs.listing(folder)
++    files={Path(x['Path']):x['Size'] for x in raw}
+     videos={p:s for p,s in files.items() if p.suffix.lower() in {'.mkv','.mp4','.avi','.mov','.m2ts','.ts','.m4v','.webm','.mpg','.mpeg'} and s>0}
+@@ -99,4 +98,2 @@
+     servers={}
+-    # Keep existing read-only streams alive during a scheduler upgrade.
+-    inherited=json.loads(os.environ.pop('WD_EXISTING','{}'))
+     check=0
+@@ -104,10 +101,4 @@
+         for folder,port in ports.items():
+-            if folder in inherited:
+-                try:
+-                    args=Path('/proc/%d/cmdline'%inherited[folder]).read_bytes().split(b'\0')
+-                    if b'serve' in args and ('127.0.0.1:%s'%port).encode() in args:continue
+-                except OSError:pass
+-                del inherited[folder]
+             if folder not in servers or servers[folder].poll() is not None:
+-                servers[folder]=sp.Popen(command(['serve','http'],folder)+['--addr',f'127.0.0.1:{port}','--baseurl',prefix,'--read-only','--dir-cache-time','2m','--vfs-cache-mode','off','--buffer-size','4M'])
++                servers[folder]=sp.Popen([sys.executable,'wdnfs.py',folder,str(port)])
+         if time.monotonic()>=check:
+--- a/rog-services/snapshot.py
++++ b/rog-services/snapshot.py
+@@ -27,3 +27,3 @@
+     "Caddyfile", "login.caddy", "backup", "db-launch", "testrestore", "enable-https", "inside",
+-    "daily", "snapshot.py", "supervise.sh", "jf.sh", "launch", "libs", "media.key", "tsproxy.py", "wdmedia.py", "verified",
++    "daily", "snapshot.py", "supervise.sh", "jf.sh", "launch", "libs", "media.key", "tsproxy.py", "wdmedia.py", "wdnfs.py", "verified",
+     "config", "data/root", "data/plugins/configurations", "data/data/playlists",
+--- a/rog-immich/wd/refresh.py
++++ b/rog-immich/wd/refresh.py
+@@ -6,5 +6,7 @@
+ old = {x['Path']:x for x in json.loads(index.read_text())}
+-rc = [str(folder.parent/'rclone/bin/rclone'), '--config', '/dev/null', '--contimeout', '6s','--timeout','20s','--retries','2']
+-wd = ':smb,host=192.168.1.16,user=guest:media/Foton/erik'
+-rows = json.loads(subprocess.check_output([*rc,'lsjson',wd,'--recursive','--files-only','--no-mimetype']))
++import sys,contextlib,io
++sys.path.insert(0,str(folder.parents[1]/'rog-services'))
++import wdnfs
++wd = 'Foton/erik'
++rows = wdnfs.listing(wd)
+ names = {x['Path'] for x in rows}
+@@ -20,3 +22,6 @@
+     else:
+-        header = subprocess.check_output([*rc,'cat','--count','16',wd+'/'+name])
++        with contextlib.closing(wdnfs.Client()) as client, client.file(wd+'/'+name) as (fh,size,_):
++            buf=io.BytesIO()
++            client.transfer(fh,buf,0,min(16,size))
++            header=buf.getvalue()
+         row['mp4']=header[4:12]==b'ftypmp42'
+--- a/rog-immich/wd/refresh-jaz.py
++++ b/rog-immich/wd/refresh-jaz.py
+@@ -6,5 +6,7 @@
+ old = {x['Path']:x for x in json.loads(index.read_text())} if index.exists() else {}
+-rc = [str(folder.parent/'rclone/bin/rclone'), '--config', '/dev/null', '--contimeout', '6s','--timeout','20s','--retries','2']
+-wd = ':smb,host=192.168.1.16,user=guest:media/Foton/jaz'
+-rows = json.loads(subprocess.check_output([*rc,'lsjson',wd,'--recursive','--files-only','--no-mimetype']))
++import sys,contextlib,io
++sys.path.insert(0,str(folder.parents[1]/'rog-services'))
++import wdnfs
++wd = 'Foton/jaz'
++rows = wdnfs.listing(wd)
+ names = {x['Path'] for x in rows}
+@@ -20,3 +22,6 @@
+     else:
+-        header = subprocess.check_output([*rc,'cat','--count','16',wd+'/'+name])
++        with contextlib.closing(wdnfs.Client()) as client, client.file(wd+'/'+name) as (fh,size,_):
++            buf=io.BytesIO()
++            client.transfer(fh,buf,0,min(16,size))
++            header=buf.getvalue()
+         row['mp4']=header[4:12]==b'ftypmp42'

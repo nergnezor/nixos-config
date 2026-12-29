@@ -5,6 +5,7 @@ routern. Den använder SMB1 med gäståtkomst. Begränsa åtkomsten till det
 betrodda nätet. Första körningen är en extra filkopia. Den dagliga tjänsten sparar även ändrade versioner.
 Synken är enkelriktad och registrerar inga nya bibliotek i Immich.
 
+Installera WD-läsaren enligt NFS-avsnittet i ../ROG6.md.
 Vid nyinstallation kopieras Python-filerna till ~/sg4t-sync. Skriv
 USB-delningens namn på en rad i share.local. Håll alla lokala filer
 utanför Git. Kontrollera målskivans identitet och markören .foton-disk-id
@@ -15,7 +16,7 @@ Kör aldrig två importer samtidigt.
 cd ~/sg4t-sync
 umask 077
 nix-build -E 'with import <nixpkgs> {}; python3.withPackages (p: [p.pysmb])' -o py
-../rog-immich/rclone/bin/rclone lsjson ':smb,host=192.168.1.16,user=guest:media/Foton' --config /dev/null -R --files-only --no-mimetype --checkers 3 > wd.tmp && mv wd.tmp wd.json
+PYTHONPATH=../rog-services ./py/bin/python3 -c 'import json,wdnfs; print(json.dumps(wdnfs.listing("Foton")))' > wd.tmp && mv wd.tmp wd.json
 py/bin/python3 inventory.py
 ```
 
