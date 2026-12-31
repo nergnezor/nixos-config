@@ -20,7 +20,27 @@ def relative(path):
     if any(p in ('','.','..') or '\x00' in p for p in parts):raise ValueError('invalid path')
     return parts
 
+class ReadMeter:
+    """One local counter per HTTP reader. Never store paths or media names."""
+    def __init__(self, port):
+        import mmap, threading, struct
+        self.lock=threading.Lock()
+        self.record=struct.Struct('<QQQ')
+        with (ROOT/('reads-%d.bin'%port)).open('w+b') as f:
+            f.truncate(self.record.size)
+            self.data=mmap.mmap(f.fileno(),self.record.size)
+        self.total=0
+        self.add(0)
+
+    def add(self,n):
+        import time
+        with self.lock:
+            self.total+=n
+            self.record.pack_into(self.data,0,os.getpid(),self.total,int(time.time()) if n else 0)
+
+
 class Client:
+    meter=None
     def __init__(self):
         self.lib=L=C.CDLL(str(ROOT/'libnfs/lib/libnfs.so.14'))
         L.nfs_init_context.restype=P
@@ -66,6 +86,7 @@ class Client:
         while size:
             n=check(self.lib.nfs_pread(self.ctx,fh,U(start),U(min(len(buf),size)),buf))
             if not n:raise OSError('short NFS read')
+            if self.meter is not None:self.meter.add(n)
             out.write(memoryview(buf)[:n])
             start+=n
             size-=n
@@ -165,7 +186,10 @@ def serve(folder,port):
             except OSError as exc:
                 print('NFS read error',exc.errno,flush=True)
                 if not sent:self.send_error(503)
-    ThreadingHTTPServer(('127.0.0.1',port),Handler).serve_forever()
+    with ThreadingHTTPServer(('127.0.0.1',port),Handler) as server:
+        try: Client.meter=ReadMeter(port)
+        except OSError: print('Read meter unavailable',flush=True)
+        server.serve_forever()
 
 if __name__=='__main__':
     import sys

@@ -72,8 +72,81 @@
  #encoding>div,#playing{margin-bottom:9px;color:#c9b2ff;font-size:12px;overflow-wrap:anywhere}
  #encoding b{display:flex;justify-content:space-between;gap:4px;color:#ff74bf;margin-bottom:4px}
  progress{display:block;accent-color:#bd9cff;height:5px;width:100%;margin-top:7px}
-@@ -52,29 +71,33 @@
+@@ -50,31 +69,122 @@
+ main>div{min-height:100%;height:0}
+ #tube{display:block;position:sticky;top:0;height:100dvh;width:100%;pointer-events:none;align-self:start;margin-top:-14px}
  @media(max-width:365px){article{padding:9px}.values{font-size:15px}.service{font-size:11px}button{font-size:10px}#state{font-size:10px}}
++
++.widget main{padding:5px;grid-template-columns:29% 71%;height:270px;overflow:hidden}
++.widget aside{padding-right:6px}
++.widget :is(h2,aside+div,nav,#playing,#encoding,#stats,#syncBar,#syncInfo,details,button){display:none!important}
++.widget #list{margin:0;gap:6px;height:228px;flex:none}
++.widget #list .service{flex:1;flex-direction:row;justify-content:space-between;font-size:12px;padding:2px 6px}
++.widget #list time{order:2;font-size:10px}
++.widget #list b:not(.down){display:none}
++.widget #list b.down{font-size:0}
++.widget #list b.down:after{content:"!";font-size:14px}
++.widget #state,.widget #stamp{font-size:10px;margin:0}
++.widget #sync{padding:5px 38px 5px 8px;margin-bottom:4px}
++.widget #charts{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
++.widget #charts article{padding:5px 8px;height:110px;border-radius:12px;overflow:hidden}
++.widget .title{font-size:12px}
++.widget .values{margin:2px 0;font-size:14px}
++.widget .legend{display:none}
++.widget #remaining{font-size:10px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++.widget svg{height:42px;margin-top:3px}
++
++.widget main{height:100vh;grid-template-rows:minmax(0,1fr)}
++.widget #list{height:auto;flex:1;min-height:0}
++.widget #stamp{display:block!important;line-height:16px}
++.widget section{display:flex;flex-direction:column;min-width:0}
++.widget #charts{flex:1;min-height:0;grid-auto-rows:minmax(0,1fr)}
++.widget #charts article{height:auto;display:flex;flex-direction:column}
++.widget .plot{flex:1;min-height:0}
++.widget svg{height:100%;margin:0}
++@media (orientation:portrait){
++ .widget main{grid-template-columns:32% 68%}
++ .widget #list .service{flex-direction:column;justify-content:center;gap:4px;font-size:14px}
++ .widget #list time{order:-1;font-size:12px}
++ .widget #charts{grid-template-columns:minmax(0,1fr);gap:6px}
++ .widget #charts article{padding:6px 10px}
++ .widget .title{font-size:14px}
++ .widget .values{font-size:17px}
++ .widget #remaining{font-size:11px}
++ .widget #sync .title{font-size:12px}
++ .widget #syncState{font-size:11px}
++}
++@media (orientation:portrait) and (min-height:620px){
++ .widget #list details{display:block!important;max-height:calc((100vh - 350px)/6);overflow:hidden}
++ .widget .recent summary:after{content:none}
++ .widget .recent .cover{height:calc((100vh - 390px)/6);object-fit:contain}
++ .widget .legend{display:block}
++}
++
++#health{border:1px solid #28483f;background:#081713;color:var(--green);font-size:12px;padding:8px 10px;border-radius:14px;margin-bottom:8px;line-height:1.45}
++#health.warn{color:#ffd096;background:#24180f;border-color:#805232}
++#health summary{cursor:pointer;font-weight:600}
++#health .issue{margin-top:5px;color:#ffe7c9}
++#health small{display:block;color:var(--dim);margin-top:6px}
++.widget #health.warn{display:block!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px;padding:2px 6px}
++.widget #health.warn :not(summary){display:none}
++.widget #health summary{overflow:hidden;text-overflow:ellipsis}
++
++#watch{background:#0b131e;border:1px solid #293849;border-radius:14px;padding:2px 10px;margin-bottom:9px;font-size:12px}
++#watch summary{padding:8px 0;cursor:pointer;color:#c5dafa}
++#watch details+details{border-top:1px solid #263648}
++#watch .entry{display:flex;align-items:center;justify-content:space-between;padding:5px 0;gap:6px;overflow-wrap:anywhere}
++#watch .entry span:last-child{flex:none;color:var(--green);font-variant-numeric:tabular-nums}
++#watch .entry.fault span{color:#ffd096}
++#watch small{display:block;color:var(--dim);margin:4px 0 8px}
++#watch .meter{height:3px;background:#17283b;border-radius:4px}
++#watch .meter div{height:100%;background:#78b7ff;border-radius:4px}
++.widget #watch{display:none}
++#addresses{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;font-size:11px;color:var(--dim);margin:0 2px 6px}
++#addresses b{color:#d8eaff;font-weight:600;user-select:text}
++#addresses span{white-space:nowrap}
++.widget #addresses{font-size:10px;margin-bottom:3px;padding-right:24px}
++@media(max-width:390px){#addresses{font-size:10px;gap:2px}}
  </style>
  <main>
 +<dialog id="wdPanel" style="max-width:min(82vw,340px);background:#101b28;color:white;border:1px solid #508e81;border-radius:16px">
@@ -90,6 +163,9 @@
  </aside>
  <div><canvas id="tube" aria-hidden="true"></canvas></div>
  <section>
++<div id="addresses" aria-label="ROG 6 IPv4"><span>Ethernet <b id="eth0">–</b></span><span>Wi-Fi <b id="wlan0">–</b></span></div>
++<details id="health" hidden><summary></summary><div></div>
++<small>CPU över 60 % eller RAM över 90 % i 5 min · tjänstefel eller batteri över 40 °C i 2 min · trafik över 200 ↓ eller 80 ↑ Mbit/s i 10 min · batteri under 20 % · ledigt under 10 GiB · kopior äldre än 36 tim · fel i fotosynken</small></details>
  <nav aria-label="Tidsintervall"></nav>
  <div id="playing" hidden></div>
  <div id="encoding"></div>
@@ -100,6 +176,17 @@
 +<progress id="syncBar" aria-label="Andel filer" hidden></progress>
 +<small id="syncInfo"></small>
 +</article>
++<div id="watch">
++<details id="nestSync" hidden><summary>Nest</summary><div></div><small>Händelseklipp från Google Home. Kopior på WD verifieras med SHA-256.</small></details>
++<details id="wdActivity"><summary>WD · Läsningar</summary><div></div>
++<small>ROG:s fyra NFS-läsare under senaste mätperioden. Tid anger senaste lästa byte sedan läsaren startade. Andra klienter och diskarnas viloläge syns inte här.</small>
++<button type="button" id="wdNow">Kontrollera Transmission</button>
++<small id="wdResult" role="status">Kontaktar WD en gång vid tryck. Det kan väcka diskarna.</small>
++</details>
++<details id="process"><summary>CPU per process</summary><div></div><small>Andel av alla åtta kärnor för processer som ROG kan läsa. Androids övriga processer ingår inte.</small></details>
++<details id="checks"><summary>Tjänster</summary><div></div><small>Passiv innebär att inget nytt anslutningsprov görs.</small></details>
++<details id="events"><summary>Avvikelser</summary><div></div><small>Visar upp till 60 ändringar under valt tidsintervall, nyast först.</small></details>
++</div>
  <div id="charts"></div>
  <div id="stats"></div>
 -<div id="backups"></div>
@@ -110,13 +197,15 @@
 -
  </main>
  <script>
++const widgetMode=location.hash==='#widget'
++if(widgetMode)document.documentElement.classList.add('widget')
  const $=s=>document.querySelector(s)
 -const times={'900':'15 min','3600':'1 tim','21600':'6 tim','86400':'24 tim','604800':'7 d'}
 +const times={'900':'15 min','3600':'1 tim','21600':'6 tim','86400':'24 tim'}
  const fmt=(n,d=1)=>n==null?'–':n.toLocaleString('sv-SE',{maximumFractionDigits:d})
  const clock=(t,date=false)=>new Date(t*1000).toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit',...(date?{day:'numeric',month:'short'}:{})})
  const green='#62e1b4',blue='#78b7ff',gold='#ffe541'
-@@ -91,25 +114,26 @@
+@@ -91,25 +201,26 @@
   }
   $('nav').append(b)
  }
@@ -152,7 +241,7 @@
   svg+=label(25,70,stamp(start),'start')+label(width,70,stamp(end))
   let has=false
   ids.forEach((k,i)=>{
-@@ -124,7 +148,7 @@
+@@ -124,7 +235,7 @@
     line=[]
    }
    for(const p of points){
@@ -161,7 +250,7 @@
     if(p[k]!=null && p[0]>=start)line.push(p)
    }
    flush()
-@@ -136,83 +160,221 @@
+@@ -136,90 +247,331 @@
    const t=start+span*(e.clientX-plot.getBoundingClientRect().left-25)/w
    const p=points.reduce((a,b)=>Math.abs(a[0]-t)<Math.abs(b[0]-t)?a:b)
    const tip=plot.lastChild
@@ -180,7 +269,6 @@
 - const detail=document.createElement('small')
 - detail.textContent=fmt(ma,0)+' mA · '+b.percent+' % batteri'
 - panel.replaceChildren(direction+' ≈ '+fmt(ma*.008,2)+' W',detail)
--}
 +// Use elapsed time, including Android suspend, rather than counting samples.
 +function remaining(points,now,percent){
 + if(!Number.isFinite(percent))return null
@@ -304,7 +392,7 @@
 + }
 +}
 +async function loadRecent(){
-+ if(document.hidden)return
++ if(document.hidden&&!widgetMode)return
 + try{
 +  const res=await fetch('/recent',{cache:'no-store',signal:AbortSignal.timeout(9000)})
 +  if(!res.ok)throw Error()
@@ -342,6 +430,104 @@
 + $('#syncInfo').textContent=rows.join(' · ')
 +}
 +
++function health(issues,now){
++ const card=$('#health')
++ card.hidden=!Array.isArray(issues)
++ if(card.hidden)return
++ const changed=card.classList.contains('warn')!==!!issues.length
++ card.classList.toggle('warn',!!issues.length)
++ if(changed)card.open=!!issues.length&&!widgetMode
++ card.querySelector('summary').textContent=issues.length?
++   (widgetMode?'⚠ '+issues[0].text:issues.length===1?'1 avvikelse':issues.length+' avvikelser'):
++   '✓ Inga avvikelser · '+clock(now)
++ const list=card.querySelector('div')
++ list.replaceChildren()
++ for(const issue of issues){
++  const line=document.createElement('div')
++  line.className='issue'
++  const minutes=Math.floor((now-issue.since)/60)
++  line.textContent=issue.text+(issue.since&&minutes>0?' · '+(minutes>=14?'minst ':'')+minutes+' min':'')
++  list.append(line)
++ }
++}
++const wdNow=$('#wdNow')
++if(location.hostname==='rog-home.invalid'){
++ wdNow.hidden=true
++ $('#wdResult').textContent='Kontrollera Transmission i Medier på RAZR.'
++}
++wdNow.onclick=async()=>{
++ wdNow.disabled=true
++ const out=$('#wdResult')
++ out.textContent='Kontaktar WD…'
++ try{
++  const response=await fetch('/wd-live',{cache:'no-store',signal:AbortSignal.timeout(8000)})
++  if(!response.ok)throw Error()
++  const info=await response.json()
++  out.textContent=clock(info.t)+' · ↓ '+fmt(info.down/1000)+' kB/s · ↑ '+fmt(info.up/1000)+' kB/s · '+info.checking+' verifieras'
++ }catch{out.textContent='Kunde inte nå Transmission.'}
++ finally{wdNow.disabled=false}
++}
++function watch(snapshot){
++ const last=snapshot.last
++ function group(id,title){
++  const card=$(id)
++  card.querySelector('summary').textContent=title
++  const list=card.querySelector('div')
++  list.replaceChildren()
++  return (name,value,bad=false,percent=null)=>{
++   const row=document.createElement('div')
++   row.className='entry'+(bad?' fault':'')
++   for(const text of [name,value]){
++    const label=document.createElement('span')
++    label.textContent=text
++    row.append(label)
++   }
++   list.append(row)
++   if(percent!=null){
++    const meter=document.createElement('div'),fill=document.createElement('div')
++    meter.className='meter'
++    fill.style.width=Math.min(100,percent)+'%'
++    meter.append(fill)
++    list.append(meter)
++   }
++  }
++ }
++ const nest=snapshot.nest
++ $('#nestSync').hidden=!nest
++ if(nest){
++  const label={ok:'Kontrollerat',busy:'ROG används',checking:'Kontrollerar…',stopped:'Stannat',space:'Lågt utrymme',adb:'ADB saknas',backlog:'Fler klipp att hämta'}
++  const row=group('#nestSync','Nest · '+(label[nest.state]||'Försöker igen'))
++  row('Verifierade på WD',nest.total==null?'–':nest.total-nest.pending)
++  row('I kö',nest.pending??'–',nest.pending>0)
++  row('Senast klar',nest.success?clock(nest.success,true):'–')
++ }
++ const reads=last.wdReads||{}
++ const total=Object.values(reads).reduce((n,r)=>n+r.bytes,0)
++ const rate=Object.values(reads).reduce((n,r)=>n+r.mbps,0)
++ const rateText=n=>n<0.1?'<0,1':fmt(n)
++ const wd=group('#wdActivity','WD · '+(total?'Läser '+rateText(rate)+' Mbit/s':Object.keys(reads).length===4?'Inga NFS-läsningar':'Mätning saknas'))
++ for(const [port,name] of [[19851,'Film'],[19852,'Serier'],[19843,'Foton · Erik'],[19844,'Foton · Jaz']]){
++  const r=reads[port]
++  wd(name,!r?'–':r.bytes?rateText(r.mbps)+' Mbit/s':r.last?clock(r.last,true):'Inga läsningar')
++ }
++ const cpu=Object.entries(last.processes||{}).sort((a,b)=>b[1]-a[1])
++ const proc=group('#process',cpu.length?'CPU · '+cpu[0][0]+' '+fmt(cpu[0][1])+' %':'CPU per process')
++ for(const [name,value] of cpu)proc(name,fmt(value)+' %',false,value)
++ if(!cpu.length)proc('Inga processvärden','–')
++ const services=Object.entries(last.services||{})
++ const passive=services.filter(([,v])=>v==='passive').length
++ const bad=services.filter(([,v])=>v==null).length
++ const check=group('#checks','Tjänster · '+(services.length-passive-bad)+' OK · '+passive+' passiva'+(bad?' · '+bad+' fel':''))
++ for(const [name,v] of services.sort((a,b)=>Number(b[1]==null)-Number(a[1]==null)))
++  check(name.replace('WD · SMB','WD · NFS'),v==null?'Inget svar':v==='process'?'Körs':v==='passive'?'Passiv':(v||'<1')+' ms',v==null)
++ const events=snapshot.changes||[]
++ const event=group('#events','Avvikelser · '+times[span]+' · '+events.length+' ändringar')
++ for(const item of events)event((item.ended?'Återställt · ':'')+item.text,clock(item.t,span>=86400),!item.ended)
++ if(!events.length)event('Inga registrerade ändringar','')
++}
++function showAddresses(ips){
++ for(const name of ['eth0','wlan0'])$('#'+name).textContent=ips?.[name]||'–'
+ }
  function draw(){
 - showPower(data.battery)
 - const wd=data.wd, panel=$('#wdMonitor')
@@ -354,6 +540,9 @@
 -   (data.last.wdLog?'':' · Medieloggen saknar mätvärde')
 - }
 - const l=data.last, services=Object.entries(l.services)
++ showAddresses(data.addresses)
++ if(!widgetMode)watch(data)
++ health(data.incidents,data.last.t)
 + renderSync(data.photoSync)
 + const l=data.last
   const primary=['Jellyfin','Immich','Radarr','Sonarr','Transmission','WD · SMB']
@@ -429,10 +618,20 @@
  }
  function stale(){
 - showPower(null)
++ showAddresses(null)
++ health([{text:'Aktuella mätningar saknas'}],Date.now()/1000)
   document.body.className='stale'
   $('#state').className='stale'
   $('#state').textContent='Ej aktuellt'
-@@ -232,6 +394,7 @@
+  $('#stamp').textContent=data?'Senast '+clock(data.last.t,true):'Inga mätvärden än'
+ }
+ async function refresh(){
+- if(document.hidden)return
++ if(document.hidden&&!widgetMode)return
+  if(request)request.abort()
+  const controller=request=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),12000)
+@@ -232,6 +584,7 @@
    data=result
    rendered=span
    draw()
@@ -440,3 +639,12 @@
   }catch(e){if(controller===request){if(span!==rendered)$('#charts').replaceChildren();stale()}}
   finally{clearTimeout(timer)}
  }
+@@ -263,7 +616,7 @@
+  }
+ }
+ async function updateEncoder(){
+- if(document.hidden)return
++ if(document.hidden&&!widgetMode)return
+  const panel=$('#encoding')
+  try{
+   const response=await fetch('/activity',{cache:'no-store',signal:AbortSignal.timeout(6000)})

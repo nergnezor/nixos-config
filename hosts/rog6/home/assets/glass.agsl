@@ -1,0 +1,23 @@
+uniform float2 size;
+uniform float3 tint;
+uniform float radius;
+
+float bell(float x) { return exp(-x*x); }
+
+half4 main(float2 pixel) {
+    float2 h = size * .5;
+    float2 p = pixel - h;
+    float r = min(radius,min(h.x,h.y));
+    float2 q = abs(p) - h + r;
+    float2 arc = max(q,0.);
+    float d = r - length(arc) - min(max(q.x,q.y),0.);
+    float2 normal = sign(p) * arc / max(length(arc),.001);
+    float facing = dot(normal,float2(-.52,-.85));
+    float3 c = float3(.018,.034,.052) + tint*.02;
+    float rim = bell((d-1.4)/.85);
+    float3 ice = float3(.83,.96,1.);
+    c += rim*(.19+.23*abs(facing))*mix(tint,ice,.48);
+    c += rim*ice*.48*bell((facing-.96)/.045);
+    float alpha = smoothstep(0.,1.4,d);
+    return half4(half3(min(c,1.)*alpha),half(alpha));
+}

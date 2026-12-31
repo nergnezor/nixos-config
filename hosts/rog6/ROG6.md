@@ -190,3 +190,91 @@ Alla fyra använder wdnfs.py med stöd för HEAD och enskilda byteintervall.
 Ingen skrivfunktion finns i läsaren. Vid NFS-fel kontrolleras WD-exporten
 och loggarna wdmedia.log, wd/rclone.log och wd/rclone-jaz.log.
 Status visar WD · NFS. API-nyckeln WD · SMB är kvar för äldre klienter.
+
+### Jellyfin High 10 vid direktströmning
+
+hw/ffmpeg kan sedan 2026-12-29 återanvända Jellyfins videouppgifter för
+progressiv H.264 High 10 BT.709 upp till 1080p när ljudet kodas till MP3.
+FFmpeg.DirectStream-loggen måste vara högst 30 sekunder gammal och matcha
+hela kommandot och källan. Vid osäkerhet används ordinarie analys.
+Ljudkodek, segmentlängd och MediaCodec-inställningar är oförändrade.
+Föregående skript på ROG heter hw/ffmpeg.before-high10-log.
+
+### Gemensam Status från 2026-12-30
+
+ROG Hem 1.1 använder StatusView med befintlig lokal autentisering och
+behåller appdockan. Medier 1.3.0 öppnar samma arr/status.html via Tailscale.
+Widgeten hämtar sidan med #widget i en WebView och visar en ögonblicksbild
+med 15 minuters historik. Tryck på bilden för interaktiv Status och på ↻
+för att uppdatera. Vid nätverksfel kan föregående bild ligga kvar.
+Kontrollera tiden i bilden. Använd status-compact.patch för webbsidan.
+Kontrollera installerad version och signatur före uppdatering.
+Medier 1.3.1 anpassar bilden till widgetens mått och visar fyra diagram i en kolumn i stående format.
+
+### Status och driftavvikelser 2026-12-30
+
+Medier 1.4.0 använder jobb 612 även för kanalen Driftavvikelser.
+Kontrollen hämtar /data/3600 via Tailscale ungefär var 15:e minut när
+nät finns. Android kan skjuta upp den. Två misslyckade anrop i följd ger
+en kontaktvarning. Aktiva fel aviseras en gång tills de gått över.
+Avslutade fel hämtas inom senaste timmen, högst 60 ändringar.
+Kontrollen är inte en garanti för avisering när mobilen är offline.
+
+Status visar de senaste CPU-andelarna för synliga processer i Nix,
+alla tjänster och ändringar under valt intervall. Statusservern sparar
+active och processes i samples var 30:e sekund. Inga kommandorader lagras.
+Aktiva avvikelser beräknas på senaste 15 minuterna oberoende av diagramval.
+Gränserna visas vid tryck på sammanfattningen. Vid återställning används
+uppdaterade status-recent.patch och status-compact.patch. Starta om båda
+statusläsarna vid ändringar i rogstatus.py.
+
+### WD-aktivitet i Status
+
+De fyra lokala wdnfs.py-läsarna summerar lästa nyttobyte i
+rog-services/reads-PORT.bin utan filnamn. Status visar ändringen mellan
+två mätningar per läsare. Det omfattar inte andra klienter, metadata,
+fotosynkens egna NFS-anrop eller diskarnas fysiska tillstånd.
+Medier frågar Transmission om hastigheter och verifiering först vid tryck
+på Kontrollera Transmission via den ägarskyddade /wd-live.
+Vid återställning används wdnfs.py, status-recent.patch och status-compact.patch.
+Den äldre Immich-sessionen har fortfarande rclone som återstartskommando
+för fotoläsarna tills nästa start via uppdaterade rog-immich/inside.
+### Nest på ROG 6
+
+~/nest-sync/nest.py körs via rog-boot.sh och nest-sync/launch när
+nest-sync/enabled finns. launch skapas från rog-services/launch genom
+att ersätta /rog-services/inside med /nest-sync/inside. inside använder
+de första sex miljöraderna i rog-services/inside, byter katalog till
+~/nest-sync och kör exec python3 -u nest.py. Lägg boot.fragment efter
+funktionen running i rog-boot.sh. Använd samma Python- och ADB-miljö
+som på ROG. Skydda katalogen med 0700. worker.lock hindrar parallell körning.
+
+Google Home på svenska med Kameror, Kamera och Ringklocka samt lokal
+parkopplad trådlös ADB krävs. Kontrollera efter omstart att Wi-Fi och
+trådlös felsökning är aktiva. Jobbet söker ROG:s port med mDNS och använder
+endast loopback. Om ADB saknas blir det nytt försök efter två minuter.
+Skärmen ska vara släckt med ROG Hem bakom. Jobbet väcker skärmen kort
+för att styra appen och återgår till hemskärmen. Det kringgår inget skärmlås.
+Nytt försök efter 30 minuter vid framgång och fem minuter vid andra fel.
+Kontrollera status.json, worker.log och events.sqlite. Hantera data privat.
+Använd status-recent.patch och status-compact.patch för visning i Status.
+
+Klipp sparas av Google Home på ROG. Verifierade kopior ligger i krypterad
+backup:Nest/ÅÅÅÅ-MM-DD/Gardsplan eller Ringklocka med lokal starttid.
+De första två testklippen ligger i backup:Nest/test-2026-12-31/.
+Ingen automatisk gallring. Hämtningen avbryts under 10 GiB ledigt.
+Endast identifierade händelser under den tillgängliga tiden kan hämtas.
+Appändringar och förlorad åtkomst kan orsaka luckor. Kontrollera kö och
+senaste lyckade körning i Status. Avisering efter en timme utan lyckad körning.
+
+### Wi-Fi samtidigt med Ethernet på ROG 6
+
+2026-12-31 aktiverades Androids globala wifi_always_requested för att
+behålla Wi-Fi när Ethernet tar över. Det gäller när Wi-Fi är aktiverat
+även om trådlös felsökning är av. ADB aktiveras inte av inställningen.
+ROG når WD via eth0 och Nest använder parkopplad ADB via loopback.
+Kontrollera efter omstart att Wi-Fi och trådlös felsökning är aktiva.
+För att återställa det tidigare standardvärdet körs från Androids ADB-skal
+settings delete global wifi_always_requested. Då kan Nest tappa kontakten.
+
+Status visar ROG:s aktuella IPv4-adresser för eth0 och wlan0 vid varje uppdatering. Saknade eller inaktuella adresser visas som streck.

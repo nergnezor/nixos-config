@@ -1,9 +1,16 @@
 --- a/arr/rogstatus.py
 +++ b/arr/rogstatus.py
-@@ -119,23 +119,44 @@
+@@ -1,5 +1,6 @@
+ import os
+ import fcntl
++import struct
+ import urllib.error
+ import json
+ import time
+@@ -119,23 +120,44 @@
      return None
- 
- 
+
+
 -def valid_transmission(code,headers):
 -    if code==401:
 -        return 'realm="Transmission"' in headers.get('WWW-Authenticate','')
@@ -41,7 +48,7 @@
 +                return None
 +        except (OSError,ValueError,KeyError):pass
 +    return 'passive'
- 
+
  def probe(endpoint):
      start = time.monotonic()
      try:
@@ -58,10 +65,116 @@
          elif isinstance(endpoint,str):
              with urllib.request.urlopen('http://127.0.0.1:' + endpoint, timeout=4) as response:
                  if response.status != 200:
-@@ -251,6 +272,77 @@
+@@ -232,7 +254,85 @@
+     return True
+
+
++def process_ticks():
++    ticks = {}
++    names = {'rex':'Rex','jellyfin':'Jellyfin','proot-static':'Proot',
++             'codex-aarch64-u':'Codex','valkey-server':'Valkey','tailscaled':'Tailscale',
++             'postgres':'PostgreSQL','ffmpeg':'FFmpeg','Radarr':'Radarr','Sonarr':'Sonarr',
++             'Prowlarr':'Prowlarr','caddy':'Caddy'}
++    for path in Path('/proc').glob('[0-9]*/stat'):
++        try:
++            head, rest = path.read_text().rsplit(')',1)
++            fields = rest.split()
++            name = head.split('(',1)[1]
++            label = names.get(name)
++            if name.startswith('immich'):
++                label = 'Immich'
++            if name.startswith('python'):
++                args = (path.parent/'cmdline').read_bytes().split(b'\0')
++                scripts = {b'tsproxy.py':'Tailscale-proxy',b'rogstatus.py':'Status',
++                           b'home_status.py':'ROG Hem',b'wdmedia.py':'WD-media',
++                           b'daily_photos.py':'Fotosynk',b'copy_photos.py':'Fotosynk'}
++                label = next((scripts[a.split(b'/')[-1]] for a in args[:4]
++                              if a.split(b'/')[-1] in scripts),'Python')
++            ticks[(path.parent.name,fields[19],label or 'Övrigt')] = int(fields[11])+int(fields[12])
++        except (OSError,ValueError,IndexError):
++            pass
++    return time.monotonic(), ticks
++
++
++def process_usage(before, after):
++    scale = 100 / (8 * os.sysconf('SC_CLK_TCK') * max(1,after[0]-before[0]))
++    totals = {}
++    for key,value in after[1].items():
++        label = key[2]
++        totals[label] = totals.get(label,0) + max(0,value-before[1].get(key,value))*scale
++    return {k:round(v,1) for k,v in sorted(totals.items(),key=lambda x:-x[1]) if v>=.05}
++
++
++def changes(rows):
++    events = []
++    previous = None
++    for row in rows:
++        if 'active' not in row:
++            continue
++        active = row['active']
++        if previous is not None:
++            for key in previous.keys()-active.keys():
++                events.append(dict(t=row['t'],id=key,text=previous[key],ended=True))
++            for key in active.keys()-previous.keys():
++                events.append(dict(t=row['t'],id=key,text=active[key],ended=False))
++        previous = active
++    return events[::-1][:60]
++
++
++def wd_counts():
++    import struct
++    samples={}
++    for port in (19851,19852,19843,19844):
++        try:
++            pid,total,stamp=struct.unpack('<QQQ',(ROOT/f'reads-{port}.bin').read_bytes())
++            cmd=Path(f'/proc/{pid}/cmdline').read_bytes().split(b'\0')
++            if cmd[1].endswith(b'wdnfs.py') and cmd[3]==str(port).encode():
++                samples[str(port)]=(pid,total,stamp)
++        except (OSError,IndexError,struct.error):
++            pass
++    return time.monotonic(),samples
++
++
++def wd_rates(prev,cur):
++    elapsed=cur[0]-prev[0]
++    result={}
++    for key,(pid,total,stamp) in cur[1].items():
++        old=prev[1].get(key)
++        if old and pid==old[0] and total>=old[1] and elapsed>0:
++            result[key]=dict(bytes=total-old[1],mbps=(total-old[1])*8/elapsed/1e6,last=stamp)
++    return result
++
++
+ def collect():
++    wd_prev=wd_counts()
++    ticks = process_ticks()
+     prev = counters(),traffic()
+     time.sleep(5)
+     with ThreadPoolExecutor(max_workers=5) as pool, closing(sqlite3.connect(DB)) as db:
+@@ -241,7 +341,17 @@
+             try:
+                 cur = counters(),traffic()
+                 row = sample(prev,cur,pool)
++                wd_cur=wd_counts()
++                row['wdReads']=wd_rates(wd_prev,wd_cur)
++                wd_prev=wd_cur
++                next_ticks = process_ticks()
++                row['processes'] = process_usage(ticks,next_ticks)
++                ticks = next_ticks
+                 prev = cur
++                recent_samples = [json.loads(v) for v, in db.execute(
++                    'SELECT data FROM samples WHERE t>=? ORDER BY t',(row['t']-900,))]
++                alerts = incidents(recent_samples+[row], photo_status(), row['t'])
++                row['active'] = {item['id']:item['text'] for item in alerts}
+                 with db:
+                     row['wdLog'] = update_wd(db, row['t'])
+                     db.execute('INSERT OR REPLACE INTO samples VALUES(?,?)',(row['t'],json.dumps(row)))
+@@ -249,6 +359,152 @@
+             except Exception:
+                 traceback.print_exc()
              time.sleep(max(1, TICK-(time.monotonic()-start)))
- 
- 
++
++
 +PHOTO_DIR = Path.home() / 'sg4t-sync'
 +_photo_lock = threading.Lock()
 +_photo_cache = {}
@@ -133,19 +246,95 @@
 +        return dict(state='unknown')
 +
 +
++def nest_status():
++    root=Path.home()/'nest-sync'
++    if not (root/'enabled').exists():return None
++    try:
++        info=json.loads((root/'status.json').read_text())
++        if time.time()-info['t']>2700:info['state']='stopped'
++        return info
++    except (OSError,ValueError,KeyError):
++        return dict(state='stopped',t=0)
++
++
++def incidents(rows, sync, now):
++    """Only use recent local observations. No additional device probes."""
++    if not rows or now-rows[-1]['t'] > 120:
++        return [{'id':'stale','text':'Mätningarna har stannat','since':rows[-1]['t'] if rows else now}]
++    latest = rows[-1]
++    result = []
++    def add(key, text, since=None):
++        result.append(dict(id=key, text=text, since=since))
++
++    def sustained(key, text, test, seconds):
++        end = latest['t']
++        start = end
++        count = 0
++        for row in reversed(rows):
++            if start-row['t'] > 90:
++                break
++            value = test(row)
++            if value is None:
++                continue
++            if not value:
++                break
++            start = row['t']
++            count += 1
++        if end-start >= seconds and count >= seconds//45+1:
++            add(key, text, start)
++
++    for name in latest.get('services',{}):
++        if latest['services'][name] is None:
++            sustained('service:'+name, name.replace('WD · SMB','WD · NFS')+' svarar inte',
++                      lambda r: r.get('services',{}).get(name,False) is None, 120)
++    for field, threshold, seconds, label in [
++        ('system',60,300,'CPU över 60 %'), ('temp',40,120,'Batteriet över 40 °C'),
++        ('rx',200,600,'Nedladdning över 200 Mbit/s'), ('tx',80,600,'Uppladdning över 80 Mbit/s')]:
++        sustained(field,label,lambda r: None if r.get(field) is None else r[field]>threshold,seconds)
++    sustained('ram','Över 90 % RAM används',lambda r:r.get('used',0)>.9*r.get('ram',1),300)
++    if latest.get('free',100)<10:
++        add('disk','Under 10 GiB ledigt på ROG')
++    if latest.get('percent') is not None and latest['percent']<20:
++        add('battery','Batteri under 20 %')
++    for name, stamp in latest.get('backups',{}).items():
++        if not stamp or now-stamp>36*3600:
++            add('backup:'+name,name+' saknar verifierad kopia senaste 36 timmarna')
++    if sync.get('state') in ('stopped','delayed','error','failed') or sync.get('errors'):
++        add('sync','Kontrollera fotosynken till SG4T')
++    nest=nest_status()
++    if nest and (nest['state']=='stopped' or now-(nest.get('success') or nest.get('started',0))>3600):
++        add('nest','Nest · kontrollera Wi-Fi och trådlös felsökning' if 'adb' in nest['state'] else 'Nest · klipparkivering försenad')
++    return result
++
++
++def addresses():
++    result = {}
++    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
++        for name in ('eth0', 'wlan0'):
++            try:
++                # Linux SIOCGIFADDR reads the interface locally, even without a route.
++                req = struct.pack('256s', name.encode())
++                addr = fcntl.ioctl(sock, 0x8915, req)[20:24]
++                result[name] = socket.inet_ntoa(addr)
++            except OSError:
++                result[name] = None
++    return result
+
+
  def history(window):
-     start = int(time.time()) - window
-     interval = max(TICK, window // 400)
-@@ -268,7 +360,7 @@
+@@ -268,7 +524,10 @@
              points.append(point)
      if rows:
          rows[-1]['services'] = {k:v for k,v in rows[-1].get('services', {}).items() if k in CHECKS}
 -    return dict(wd=dict(attempts=wd[0] or 0, latest=wd[1], missed=smb.count(None), peak=max((x for x in smb if x is not None), default=None)), last=rows[-1] if rows else None, points=points, step=interval, battery=battery())
-+    return dict(photoSync=photo_status(), wd=dict(attempts=wd[0] or 0, latest=wd[1], missed=smb.count(None), peak=max((x for x in smb if isinstance(x,(float,int))), default=None)), last=rows[-1] if rows else None, points=points, step=interval, battery=battery())
- 
- 
++    sync = photo_status()
++    now = int(time.time())
++    recent_rows = [r for r in rows if r['t']>=now-900]
++    return dict(addresses=addresses(),nest=nest_status(),changes=changes(rows),incidents=incidents(recent_rows,sync,now), photoSync=sync, wd=dict(attempts=wd[0] or 0, latest=wd[1], missed=smb.count(None), peak=max((x for x in smb if isinstance(x,(float,int))), default=None)), last=rows[-1] if rows else None, points=points, step=interval, battery=battery())
+
+
  def encoding(sessions):
-@@ -338,6 +430,138 @@
+@@ -338,6 +597,142 @@
                  except (KeyError, ValueError, TypeError, AttributeError):
                      continue
      return result
@@ -234,7 +423,7 @@
 +    return event('Kopia klar',stamp,label)
 +
 +
-+def read_transmission():
++def read_transmission(live=False):
 +    path = HERE/'migration/Radarr-data/radarr.db'
 +    with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=1)) as db:
 +        cfg = json.loads(db.execute("SELECT Settings FROM DownloadClients WHERE Implementation='Transmission' AND Enable=1 LIMIT 1").fetchone()[0])
@@ -244,7 +433,7 @@
 +    if cfg.get('username'):
 +        auth = (cfg['username']+':'+cfg['password']).encode()
 +        headers['Authorization']='Basic '+base64.b64encode(auth).decode()
-+    body=json.dumps({'method':'torrent-get','arguments':{'fields':['addedDate','doneDate']}})
++    body=json.dumps({'method':'torrent-get','arguments':{'fields':['rateDownload','rateUpload','status'] if live else ['addedDate','doneDate']}})
 +    for attempt in range(2):
 +        with closing(http.client.HTTPConnection(cfg['host'],80,timeout=3)) as conn:
 +            conn.request('POST','/transmission/rpc',body,headers)
@@ -255,6 +444,10 @@
 +                if resp.status!=200:
 +                    return
 +                torrents=json.load(resp)['arguments']['torrents']
++        if live:
++            return dict(t=int(time.time()),down=sum(x['rateDownload'] for x in torrents),
++                        up=sum(x['rateUpload'] for x in torrents),
++                        checking=sum(x['status']==2 for x in torrents))
 +        t,label=max((x[k],label) for x in torrents for k,label in
 +                    [('addedDate','Tillagd'),('doneDate','Hämtat klart')] if x.get(k,0)>0)
 +        return event(label,t)
@@ -281,13 +474,21 @@
 +                    items[name]=None
 +        _recent_cache.update(items=items,until=time.monotonic()+60)
 +        return items
- 
- 
+
+
  class Handler(BaseHTTPRequestHandler):
-@@ -361,6 +585,9 @@
+@@ -361,6 +756,17 @@
              except OSError:
                  return self.send_error(503)
              mime = 'application/json'
++        elif self.path == '/wd-live':
++            try:
++                info=read_transmission(live=True)
++                if info is None:return self.send_error(503)
++                body=json.dumps(info).encode()
++            except Exception:
++                return self.send_error(503)
++            mime='application/json'
 +        elif self.path == '/recent':
 +            body = json.dumps(recent()).encode()
 +            mime = 'application/json'

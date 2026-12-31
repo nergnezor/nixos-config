@@ -1,0 +1,4 @@
+if test -f nest-sync/enabled && ! running ../nest-sync/nest nest.py
+then
+ /system/bin/sh nest-sync/launch </dev/null >>nest-sync/worker.log 2>&1 &
+fi
